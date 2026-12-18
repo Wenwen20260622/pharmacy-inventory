@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>藥局盤點系統｜手機盤點與後台彙整</title>
+<meta name="author" content="賴苓芠（中國醫藥大學附設醫院藥劑部）">
+<meta name="description" content="藥局盤點用的手機填寫系統，同仁填寫後台即時彙整，並可匯出為全品項盤點本格式。">
+<meta name="theme-color" content="#0f5f5a">
+<style>
+:root {
+  --c-bg: #f4f6f5; --c-card: #ffffff; --c-ink: #1d2624; --c-ink-2: #55615e; --c-rule: #d9e0de;
+  --c-pri: #0f5f5a; --c-pri-2: #e3f0ee; --c-warn: #b42318; --c-warn-bg: #fde7e5;
+  --c-alert: #f9bebe; --c-new: #f9dca4; --c-manual: #e4deff; --c-zero: #8a9491; --c-ok: #1e7a3c; --c-ok-bg: #e2f4e7;
+  --r: 12px; --shadow: 0 1px 3px rgba(0,0,0,.08);
+  font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--c-bg); color: var(--c-ink); font-size: 16px; line-height: 1.5; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.hidden { display: none !important; }
+.mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+.muted { color: var(--c-ink-2); }
+.small { font-size: .875rem; }
+.btn { border: 1px solid var(--c-rule); background: #fff; border-radius: 10px; padding: 10px 16px; min-height: 44px; }
+.btn.pri { background: var(--c-pri); border-color: var(--c-pri); color: #fff; font-weight: 600; }
+.btn.warn { background: #fff; border-color: var(--c-warn); color: var(--c-warn); }
+.btn.sm { min-height: 34px; padding: 4px 10px; font-size: .875rem; }
+.btn:disabled { opacity: .5; cursor: default; }
+.field { display: block; margin: 0 0 14px; }
+.field > span { display: block; font-size: .875rem; color: var(--c-ink-2); margin-bottom: 4px; }
+.field input, .field select, .field textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--c-rule); border-radius: 10px; background: #fff; min-height: 44px; }
+.card { background: var(--c-card); border-radius: var(--r); box-shadow: var(--shadow); padding: 16px; }
+.tag { display: inline-block; font-size: .75rem; padding: 1px 7px; border-radius: 999px; background: var(--c-pri-2); color: var(--c-pri); white-space: nowrap; vertical-align: middle; }
+.tag.alert { background: var(--c-alert); color: #7a1010; font-weight: 600; }
+.tag.new { background: var(--c-new); color: #6b4300; }
+.tag.manual { background: var(--c-manual); color: #3d2a8a; }
+.tag.zero { background: #e6e9e8; color: #4b5553; }
+.tag.pend { background: var(--c-warn-bg); color: var(--c-warn); }
+.tag.ok { background: var(--c-ok-bg); color: var(--c-ok); }
+.toast { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); background: #1d2624; color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 99; max-width: 92vw; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+.toast.err { background: var(--c-warn); }
+/* 對話框 */
+.modal-bg { position: fixed; inset: 0; background: rgba(15,25,23,.45); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.modal { background: #fff; border-radius: 16px; width: 100%; max-width: 520px; max-height: 88vh; overflow: auto; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.modal.wide { max-width: 980px; }
+.modal h3 { margin: 0 0 10px; font-size: 1.15rem; }
+.modal .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
+.modal .msg { white-space: pre-line; }
+.site-footer { margin-top: 48px; padding: 16px 16px 24px; border-top: 1px solid var(--c-rule); font-size: .875rem; line-height: 1.7; color: var(--c-ink-2); text-align: center; }
+.site-footer p { margin: 0; }
+.site-footer a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ===== 同仁盤點 ===== */
+.top { background: var(--c-pri); color: #fff; padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; }
+.top h1 { font-size: 1.05rem; margin: 0; flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top .btn { background: transparent; color: #fff; border-color: rgba(255,255,255,.5); min-height: 36px; padding: 4px 10px; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
+.syncbar { font-size: .875rem; padding: 6px 16px; background: #fff7e0; color: #6b4300; border-bottom: 1px solid #f0dfb0; }
+.syncbar.off { background: var(--c-warn-bg); color: var(--c-warn); }
+.locs { display: grid; gap: 10px; }
+.loc { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: var(--r); padding: 14px 16px; box-shadow: var(--shadow); border: 0; text-align: left; width: 100%; }
+.loc .nm { font-weight: 600; font-size: 1.05rem; }
+.loc .bar { height: 6px; background: #e6ebea; border-radius: 3px; margin-top: 6px; overflow: hidden; }
+.loc .bar i { display: block; height: 100%; background: var(--c-pri); }
+.loc .num { font-variant-numeric: tabular-nums; color: var(--c-ink-2); font-size: .9rem; white-space: nowrap; }
+
+#count { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--c-bg); }
+.cnt-search { padding: 10px 12px 8px; background: #fff; border-bottom: 1px solid var(--c-rule); }
+.cnt-search input { width: 100%; padding: 10px 12px; border: 1px solid var(--c-rule); border-radius: 10px; min-height: 44px; font-size: 1rem; }
+.chips { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
+.chip { border: 1px solid var(--c-rule); background: #fff; border-radius: 999px; padding: 4px 12px; font-size: .875rem; white-space: nowrap; min-height: 32px; }
+.chip.on { background: var(--c-pri); color: #fff; border-color: var(--c-pri); }
+.cnt-list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 10px 12px; }
+.row { background: #fff; border-radius: 10px; padding: 10px 12px; margin-bottom: 6px; display: flex; gap: 10px; border: 2px solid transparent; box-shadow: var(--shadow); }
+.row.sel { border-color: var(--c-pri); }
+.row.zero .main { color: var(--c-zero); }
+.row.ua { background: #fff3f3; }
+.row .main { flex: 1; min-width: 0; }
+.row .l1 { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.row .code { font-weight: 700; }
+.row .nm { font-size: .95rem; word-break: break-word; }
+.row .gn { font-size: .8rem; color: var(--c-ink-2); word-break: break-word; }
+.row .side { text-align: right; min-width: 72px; }
+.row .q { font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.row .q.none { font-size: .875rem; font-weight: 400; color: var(--c-ink-2); }
+.row .oth { font-size: .75rem; color: var(--c-ink-2); }
+.boxes { margin-top: 6px; display: grid; gap: 4px; }
+.boxline { display: flex; justify-content: space-between; font-size: .85rem; padding: 4px 8px; background: #f3f6f5; border-radius: 6px; border: 2px solid transparent; }
+.boxline.pend { background: var(--c-warn-bg); color: var(--c-warn); }
+.boxline.sel { border-color: var(--c-pri); }
+.unitbig { font-size: 1rem; padding: 2px 8px; border-radius: 6px; background: var(--c-pri-2); color: var(--c-pri); font-weight: 700; }
+.unitbig.alert { background: var(--c-alert); color: #7a1010; }
+
+.pad { background: #fff; border-top: 1px solid var(--c-rule); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px rgba(0,0,0,.06); }
+.pad .hint { text-align: center; color: var(--c-ink-2); padding: 14px 0; }
+.pad .cur { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pad .cur .t { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modes { display: flex; background: #eef2f1; border-radius: 10px; padding: 3px; margin-bottom: 8px; }
+.modes button { flex: 1; border: 0; background: transparent; border-radius: 8px; min-height: 36px; }
+.modes button.on { background: #fff; box-shadow: var(--shadow); font-weight: 600; }
+.direct { display: flex; gap: 8px; }
+.direct input { flex: 1; font-size: 1.6rem; text-align: center; border: 2px solid var(--c-rule); border-radius: 12px; min-height: 56px; font-variant-numeric: tabular-nums; min-width: 0; }
+.direct input:focus { border-color: var(--c-pri); outline: none; }
+.direct .btn { min-width: 96px; font-size: 1.1rem; }
+.exprnote { font-size: .8rem; color: var(--c-ink-2); margin-top: 4px; min-height: 1.2em; }
+.calc-disp { background: #f3f6f5; border-radius: 10px; padding: 6px 12px; text-align: right; margin-bottom: 6px; }
+.calc-disp .e { font-size: 1rem; color: var(--c-ink-2); min-height: 1.5em; word-break: break-all; font-variant-numeric: tabular-nums; }
+.calc-disp .r { font-size: 1.6rem; font-weight: 700; min-height: 1.4em; font-variant-numeric: tabular-nums; }
+.keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.keys button { min-height: 46px; font-size: 1.3rem; border: 0; border-radius: 10px; background: #eef2f1; }
+.keys button.op { background: #dcebe8; color: var(--c-pri); font-weight: 700; }
+.keys button.fill { background: var(--c-pri); color: #fff; font-weight: 700; font-size: 1.05rem; }
+.keys button:active { filter: brightness(.9); }
+.pad .sub { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: .8rem; color: var(--c-ink-2); }
+.linkbtn { border: 0; background: none; color: var(--c-pri); text-decoration: underline; padding: 4px; }
+.linkbtn.warn { color: var(--c-warn); }
+
+/* ===== 管理後台 ===== */
+#admin .top { position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
+#admin .top select { background: #fff; color: var(--c-ink); border-radius: 8px; padding: 4px 8px; border: 0; min-height: 36px; max-width: 260px; }
+.tabs { display: flex; gap: 2px; background: #fff; border-bottom: 1px solid var(--c-rule); overflow-x: auto; position: sticky; top: 60px; z-index: 9; }
+.tabs button { border: 0; background: none; padding: 12px 16px; border-bottom: 3px solid transparent; white-space: nowrap; }
+.tabs button.on { border-bottom-color: var(--c-pri); color: var(--c-pri); font-weight: 600; }
+.awrap { max-width: 1400px; margin: 0 auto; padding: 16px; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.toolbar input[type=search], .toolbar select { padding: 8px 10px; border: 1px solid var(--c-rule); border-radius: 8px; min-height: 40px; background: #fff; }
+.toolbar input[type=search] { min-width: 220px; flex: 1; max-width: 360px; }
+.tbl-wrap { overflow: auto; background: #fff; border-radius: var(--r); box-shadow: var(--shadow); max-height: calc(100vh - 230px); }
+table.t { border-collapse: separate; border-spacing: 0; width: 100%; font-size: .875rem; }
+table.t th, table.t td { padding: 6px 8px; border-bottom: 1px solid #edf0ef; text-align: left; vertical-align: middle; white-space: nowrap; }
+table.t th { position: sticky; top: 0; background: #f7f9f8; z-index: 2; font-weight: 600; }
+table.t td.wrap { white-space: normal; min-width: 180px; max-width: 320px; }
+table.t td.num, table.t th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.t td.c, table.t th.c { text-align: center; }
+table.t tr.click:hover td { background: #f3f8f7; cursor: pointer; }
+table.t tr.unc td { color: var(--c-ink-2); }
+table.t tr.manual td:first-child { box-shadow: inset 4px 0 0 #7c6bd6; }
+table.t tr.newi td:first-child { box-shadow: inset 4px 0 0 #e0a030; }
+table.t th.loccol { cursor: pointer; text-decoration: underline dotted; }
+td.unitcell { cursor: pointer; user-select: none; }
+td.unitcell.on { background: var(--c-alert) !important; color: #7a1010; font-weight: 700; }
+td.dirty { background: #fff8db !important; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.stat { background: #fff; border-radius: var(--r); box-shadow: var(--shadow); padding: 12px 14px; }
+.stat b { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.pbar { height: 8px; background: #e6ebea; border-radius: 4px; overflow: hidden; min-width: 120px; }
+.pbar i { display: block; height: 100%; background: var(--c-pri); }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; font-size: .875rem; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
+.rep { background: #f7f9f8; border-radius: 10px; padding: 12px; font-size: .9rem; margin-top: 10px; }
+.rep ul { margin: 6px 0; padding-left: 20px; max-height: 200px; overflow: auto; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: .8rem; color: var(--c-ink-2); margin-bottom: 8px; }
+.loginbox { max-width: 400px; margin: 8vh auto 0; }
+.loginbox h1 { font-size: 1.4rem; margin: 0 0 4px; }
+@media (max-width: 640px) { .tabs { top: 104px; } .awrap { padding: 10px; } }
+</style>
+</head>
+<body>
+
+<!-- ===== 同仁：登入 ===== -->
+<section id="sLogin" class="hidden">
+  <div class="wrap loginbox">
+    <div class="card">
+      <h1>藥局盤點系統</h1>
+      <p class="muted small" style="margin-top:0">請輸入員代與姓名。中途離開時，用同一組員代再登入即可回到自己的紀錄。</p>
+      <label class="field"><span>員代</span><input id="lgEmp" autocomplete="username" autocapitalize="characters" inputmode="text"></label>
+      <label class="field"><span>姓名</span><input id="lgName" autocomplete="name"></label>
+      <button class="btn pri" style="width:100%" onclick="Staff.login()">開始盤點</button>
+    </div>
+    <p class="small muted" style="text-align:center"><a href="#admin" class="muted">管理者登入</a></p>
+  </div>
+</section>
+
+<!-- ===== 同仁：選位置 ===== -->
+<section id="sHome" class="hidden">
+  <header class="top"><h1 id="homeTitle">藥局盤點系統</h1><button class="btn" onclick="Staff.logout()">登出</button></header>
+  <div id="homeSync" class="syncbar hidden"></div>
+  <div class="wrap">
+    <p id="homeMe" class="muted small" style="margin:0 0 10px"></p>
+    <div id="homeNone" class="card hidden">目前沒有進行中的盤點。請等管理者開始盤點後再重新整理。</div>
+    <div id="homeLocs" class="locs"></div>
+    <p style="text-align:center"><button class="btn sm" onclick="Staff.home()">重新整理</button></p>
+  </div>
+</section>
+
+<!-- ===== 同仁：盤點畫面（上：搜尋，中：清單，下：填寫）===== -->
+<section id="count" class="hidden">
+  <header class="top"><button class="btn" onclick="Staff.back()">返回</button><h1 id="cntTitle"></h1><span id="cntProg" class="small"></span></header>
+  <div id="cntSync" class="syncbar hidden"></div>
+  <div class="cnt-search">
+    <input id="q" type="search" placeholder="搜尋藥名、代碼或盒號" oninput="Staff.render()" autocomplete="off">
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="cnt-list" id="list"></div>
+  <div class="pad" id="pad"></div>
+</section>
+
+<!-- ===== 管理後台 ===== -->
+<section id="aLogin" class="hidden">
+  <div class="wrap loginbox">
+    <div class="card">
+      <h1>管理後台</h1>
+      <p class="muted small" style="margin-top:0">藥局盤點系統</p>
+      <label class="field"><span>帳號</span><input id="adAcc" autocomplete="username"></label>
+      <label class="field"><span>密碼</span><input id="adPw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')Admin.login()"></label>
+      <button class="btn pri" style="width:100%" onclick="Admin.login()">登入</button>
+    </div>
+    <p class="small muted" style="text-align:center"><a href="#" class="muted">回到盤點畫面</a></p>
+  </div>
+</section>
+<section id="admin" class="hidden">
+  <header class="top">
+    <h1>盤點管理後台</h1>
+    <select id="batchSel" onchange="Admin.selectBatch(this.value)"></select>
+    <span id="adMe" class="small"></span>
+    <button class="btn" onclick="location.hash='';">盤點畫面</button>
+    <button class="btn" onclick="Admin.logout()">登出</button>
+  </header>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="awrap" id="aBody"></div>
+</section>
+
+<footer class="site-footer" id="footer">
+  <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
+  <p>編製：賴苓芠｜v1.0｜<time datetime="2026-12">2026.12</time> 更新</p>
+</footer>
+
+<script>
+/* ===== 設定 =====
+ * API_URL：正式後台（Apps Script 網頁應用程式）網址，結尾是 /exec。
+ * 留空白，或直接用瀏覽器開啟檔案時，會進入展示模式（需要同資料夾的 demo-backend.js，資料不會存到任何地方）。
+ */
+const CONFIG = {
+  API_URL: 'https://script.google.com/macros/s/AKfycbzlINQhVlqgdaYJTjIBdEpnwywfS6k9bkKlmJEll1zWMslA2Fddp8oFIBLU75dSAE7r/exec',
+  EXCELJS_URL: 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',
+  REFRESH_SECONDS: 45
+};
+const DEMO = !CONFIG.API_URL || location.protocol === 'file:';
+
+// ===== 共用工具 =====
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('inv.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('inv.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem('inv.' + k); } catch (e) {} }
+};
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+const nowText = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+class NetError extends Error {}
+
+async function api(action, data = {}, token) {
+  const body = Object.assign({ action }, data);
+  if (token) body.token = token;
+  let res;
+  if (DEMO) {
+    if (!window.DemoGAS) throw new Error('展示模式需要和 index.html 同一個資料夾的 demo-backend.js');
+    await new Promise(r => setTimeout(r, 120));
+    res = JSON.parse(window.DemoGAS.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+  } else {
+    let r;
+    try {
+      r = await fetch(CONFIG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+    } catch (e) { throw new NetError('網路連線中斷'); }
+    if (!r.ok) throw new NetError('伺服器暫時無法連線（' + r.status + '）');
+    try { res = await r.json(); } catch (e) { throw new NetError('伺服器回應異常'); }
+  }
+  return res;
+}
+
+let toastTimer;
+function toast(msg, err) {
+  let t = document.querySelector('.toast');
+  if (!t) { t = document.createElement('div'); document.body.appendChild(t); }
+  t.className = 'toast' + (err ? ' err' : '');
+  t.textContent = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), err ? 4500 : 2200);
+}
+
+// 對話框：回傳 Promise，按下的按鈕值
+function dialog({ title, html, msg, buttons = [{ label: '確定', value: true, cls: 'pri' }], wide }) {
+  return new Promise(resolve => {
+    const bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.innerHTML = '<div class="modal' + (wide ? ' wide' : '') + '">' + (title ? '<h3>' + esc(title) + '</h3>' : '') +
+      (msg ? '<div class="msg">' + esc(msg) + '</div>' : '') + (html || '') +
+      '<div class="actions">' + buttons.map((b, i) => '<button class="btn ' + (b.cls || '') + '" data-i="' + i + '">' + esc(b.label) + '</button>').join('') + '</div></div>';
+    bg.addEventListener('click', e => {
+      const i = e.target.getAttribute && e.target.getAttribute('data-i');
+      if (i != null && e.target.closest('.actions')) {
+        const b = buttons[Number(i)];
+        if (b.check && !b.check(bg)) return;
+        const v = typeof b.value === 'function' ? b.value(bg) : b.value;
+        bg.remove(); resolve(v);
+      }
+    });
+    document.body.appendChild(bg);
+    const f = bg.querySelector('input,select,textarea'); if (f) setTimeout(() => f.focus(), 50);
+  });
+}
+const confirmBox = (title, msg, okLabel = '確認', cancel = '取消') => dialog({ title, msg, buttons: [{ label: cancel, value: false }, { label: okLabel, value: true, cls: 'pri' }] });
+const alertBox = (title, msg) => dialog({ title, msg });
+
+function show(id) {
+  ['sLogin', 'sHome', 'count', 'aLogin', 'admin'].forEach(s => $(s).classList.toggle('hidden', s !== id));
+  $('footer').classList.toggle('hidden', id === 'count');
+}
+
+// 計算機：只允許數字、加減乘除與括號
+function calcEval(expr) {
+  const s = String(expr).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/\s/g, '');
+  if (!s) return null;
+  if (!/^[0-9+\-*/().]+$/.test(s)) throw new Error('算式有無法辨識的字元');
+  let i = 0;
+  const peek = () => s[i];
+  function num() {
+    if (peek() === '(') { i++; const v = add(); if (peek() !== ')') throw new Error('括號沒有成對'); i++; return v; }
+    if (peek() === '-') { i++; return -num(); }
+    const m = /^\d+(\.\d+)?/.exec(s.slice(i));
+    if (!m) throw new Error('算式不完整');
+    i += m[0].length; return Number(m[0]);
+  }
+  function mul() { let v = num(); while (peek() === '*' || peek() === '/') { const o = s[i++]; const r = num(); if (o === '/' && r === 0) throw new Error('不能除以 0'); v = o === '*' ? v * r : v / r; } return v; }
+  function add() { let v = mul(); while (peek() === '+' || peek() === '-') { const o = s[i++]; const r = mul(); v = o === '+' ? v + r : v - r; } return v; }
+  const v = add();
+  if (i !== s.length) throw new Error('算式不完整');
+  return Math.round(v * 1e6) / 1e6;
+}
+
+// ===================================================================
+// 同仁盤點
+// ===================================================================
+const Staff = {
+  token: null, me: null, batch: null, locs: [], loc: null, items: [], filter: 'all', sort: 'seq',
+  sel: null, selBox: null, mode: store.get('mode', 'direct'), expr: '', calcResult: null, fillExpr: '', timer: null,
+
+  async start() {
+    const s = store.get('staff');
+    if (!s) { show('sLogin'); const e = store.get('lastEmp'); if (e) { $('lgEmp').value = e.empId; $('lgName').value = e.name; } return; }
+    this.token = s.token; this.me = s.me;
+    Sync.start();
+    this.home();
+  },
+
+  async login(confirmed) {
+    const empId = $('lgEmp').value.trim(), name = $('lgName').value.trim();
+    if (!empId || !name) return toast('請輸入員代與姓名', true);
+    try {
+      const r = await api('staffLogin', { empId, name, confirm: !!confirmed });
+      if (r.needConfirm) {
+        const ok = await confirmBox('請確認員代', '員代 ' + empId.toUpperCase() + ' 之前登入的姓名是「' + r.prevName + '」。\n請確認員代沒有打錯。確定是你本人嗎？', '是我本人', '重新輸入');
+        if (ok) return this.login(true);
+        return;
+      }
+      if (!r.ok) return toast(r.error, true);
+      store.set('staff', { token: r.token, me: r.me });
+      store.set('lastEmp', { empId: r.me.empId, name: r.me.name });
+      this.token = r.token; this.me = r.me;
+      Sync.start();
+      this.home();
+    } catch (e) { toast(e.message, true); }
+  },
+
+  async logout() {
+    if (Sync.queue().length && !(await confirmBox('還有資料沒上傳', '手機裡還有 ' + Sync.queue().length + ' 筆資料沒有上傳，登出後會保留，下次用同一支手機登入時再上傳。確定登出？', '登出'))) return;
+    store.del('staff'); this.token = null; show('sLogin');
+  },
+
+  async home() {
+    show('sHome');
+    clearInterval(this.timer);
+    $('homeMe').textContent = this.me ? '填寫人：' + this.me.empId + ' ' + this.me.name : '';
+    Sync.paint();
+    try {
+      const r = await api('init', {}, this.token);
+      if (!r.ok) return this.handleErr(r);
+      this.batch = r.batch; this.locs = r.locations;
+      store.set('home', { batch: r.batch, locs: r.locations });
+    } catch (e) {
+      const c = store.get('home');
+      if (!c) return toast('無法連線，請確認網路', true);
+      this.batch = c.batch; this.locs = c.locs;
+      toast('目前離線，顯示上次的資料', true);
+    }
+    $('homeTitle').textContent = this.batch ? this.batch.name : '藥局盤點系統';
+    $('homeNone').classList.toggle('hidden', !!this.batch);
+    $('homeLocs').innerHTML = (this.batch ? this.locs : []).map(l => {
+      const pct = l.total ? Math.round(l.done / l.total * 100) : 0;
+      return '<button class="loc" onclick="Staff.open(\'' + esc(l.id) + '\')"><div style="flex:1"><div class="nm">' + esc(l.name) +
+        (l.pending ? ' <span class="tag pend">待確認 ' + l.pending + '</span>' : '') + '</div><div class="bar"><i style="width:' + pct + '%"></i></div></div>' +
+        '<div class="num">' + l.done + ' / ' + l.total + '</div></button>';
+    }).join('');
+  },
+
+  handleErr(r) {
+    if (/登入/.test(r.error || '')) { store.del('staff'); show('sLogin'); }
+    toast(r.error || '發生錯誤', true);
+  },
+
+  async open(locId) {
+    const l = this.locs.find(x => x.id === locId);
+    this.loc = l; this.sel = null; this.selBox = null; this.items = [];
+    $('q').value = ''; this.filter = 'all';
+    this.sort = (l && l.type === 'tosho') ? 'box' : 'seq';
+    show('count');
+    $('cntTitle').textContent = l ? l.name : '';
+    $('list').innerHTML = '<p class="muted" style="text-align:center;padding:30px">載入中…</p>';
+    this.renderPad();
+    await this.load(true);
+    clearInterval(this.timer);
+    this.timer = setInterval(() => { if (!document.hidden && navigator.onLine) this.load(false); }, CONFIG.REFRESH_SECONDS * 1000);
+  },
+
+  back() { clearInterval(this.timer); this.loc = null; this.home(); },
+
+  async load(first) {
+    if (!this.loc) return;
+    const locId = this.loc.id;
+    try {
+      const r = await api('locData', { locId }, this.token);
+      if (!r.ok) return this.handleErr(r);
+      if (!this.loc || this.loc.id !== locId) return;
+      this.items = r.items;
+      store.set('loc', { id: locId, items: r.items, time: r.time });
+    } catch (e) {
+      const c = store.get('loc');
+      if (c && c.id === locId) { if (first) { this.items = c.items; toast('目前離線，顯示 ' + c.time + ' 的資料', true); } }
+      else if (first) { $('list').innerHTML = '<p class="muted" style="text-align:center;padding:30px">無法連線，請確認網路後再試。</p>'; return; }
+    }
+    Sync.applyLocal(this);
+    this.render();
+    if (this.sel) this.renderPad();
+  },
+
+  // 依目前清單計算狀態
+  mine(it) { return it.recs.find(r => r.empId === this.me.empId && r.source !== 'tosho'); },
+  others(it) { const m = this.mine(it); return it.recs.filter(r => r !== m); },
+  counted(it) { return it.recs.some(r => r.qty !== ''); },
+  total(it) { return it.recs.reduce((s, r) => s + (r.qty === '' ? 0 : Number(r.qty)), 0); },
+
+  render() {
+    if (!this.loc) return;
+    const isT = this.loc.type === 'tosho';
+    const hasBox = this.items.some(i => i.boxes);
+    const chips = [['all', '全部'], ['todo', '未盤'], ['done', '已盤'], ['mine', '我填的']];
+    if (isT) chips.push(['pend', '待確認']);
+    let html = chips.map(c => '<button class="chip' + (this.filter === c[0] ? ' on' : '') + '" onclick="Staff.setFilter(\'' + c[0] + '\')">' + c[1] + '</button>').join('');
+    if (hasBox) html += '<button class="chip" onclick="Staff.toggleSort()">排序：' + (this.sort === 'box' ? '盒號' : '盤點本順序') + '</button>';
+    html += '<button class="chip" onclick="Staff.addItem()">＋ 清單外品項</button>';
+    $('chips').innerHTML = html;
+
+    const q = $('q').value.trim().toLowerCase();
+    let list = this.items.filter(it => {
+      if (q) {
+        const hay = (it.code + ' ' + it.name + ' ' + it.generic + ' ' + (it.boxes || '').split(',').map(b => '#' + b + ' ' + b).join(' ')).toLowerCase();
+        if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
+      }
+      if (this.filter === 'todo') return !this.counted(it) && !it.zero;
+      if (this.filter === 'done') return this.counted(it);
+      if (this.filter === 'mine') return !!this.mine(it);
+      if (this.filter === 'pend') return it.recs.some(r => r.qty === '');
+      return true;
+    });
+    if (this.sort === 'box') {
+      const fb = it => { const b = (it.boxes || '').split(',')[0] || (it.recs.find(r => r.box) || {}).box; return b ? Number(b) : 1e9; };
+      list = list.slice().sort((a, b) => fb(a) - fb(b) || a.seq - b.seq);
+    }
+    const done = this.items.filter(it => this.counted(it)).length;
+    const tot = this.items.filter(it => !it.zero || it.recs.length).length;
+    $('cntProg').textContent = done + ' / ' + tot;
+
+    const MAX = 300;
+    const shown = list.slice(0, MAX);
+    $('list').innerHTML = shown.map(it => this.rowHtml(it, isT)).join('') +
+      (list.length > MAX ? '<p class="muted small" style="text-align:center">還有 ' + (list.length - MAX) + ' 項，請用搜尋縮小範圍</p>' : '') +
+      (!list.length ? '<p class="muted" style="text-align:center;padding:30px">沒有符合的品項</p>' : '');
+  },
+
+  rowHtml(it, isT) {
+    const m = this.mine(it), o = this.others(it);
+    const selCls = this.sel === it.code && !this.selBox ? ' sel' : '';
+    let side;
+    if (isT) {
+      const t = this.total(it);
+      side = '<div class="q">' + (this.counted(it) ? t : '') + '</div>' + (this.counted(it) ? '' : '<div class="q none">未盤</div>');
+    } else if (m) {
+      side = '<div class="q">' + esc(m.qty) + '</div><div class="oth">我' + (m.local ? '（待上傳）' : '') + '</div>';
+    } else side = '<div class="q none">' + (o.some(r => r.qty !== '') ? '我未填' : it.zero ? '預設為零' : '未盤') + '</div>';
+    if (!isT && o.length) side += '<div class="oth">另有 ' + o.map(r => esc(r.name.split('｜')[0].replace(/（.*）/, '')) + ' ' + (r.qty === '' ? '待補' : esc(r.qty))).join('、') + '</div>';
+    const tags = (it.unitAlert ? '<span class="tag alert">注意單位</span>' : '') + (it.zero ? '<span class="tag zero">預設為零</span>' : '') +
+      (it.manual ? '<span class="tag manual">新增</span>' : '') + (it.boxes ? '<span class="tag">盒 ' + esc(it.boxes.split(',').join('、')) + '</span>' : '');
+    let boxes = '';
+    if (isT) {
+      const tr = it.recs.filter(r => r.source === 'tosho').sort((a, b) => (a.machine - b.machine) || (a.box - b.box));
+      const sr = it.recs.filter(r => r.source !== 'tosho');
+      boxes = '<div class="boxes">' + tr.map(r => '<div class="boxline' + (r.qty === '' ? ' pend' : '') + (this.selBox === r.id ? ' sel' : '') + '" onclick="event.stopPropagation();Staff.select(\'' + esc(it.code) + '\',\'' + esc(r.id) + '\')"><span>' + esc(r.machine) + '號機 第 ' + esc(r.box) + ' 盒</span><b>' + (r.qty === '' ? '待人工確認' : esc(r.qty)) + '</b></div>').join('') +
+        sr.map(r => '<div class="boxline"><span>' + esc(r.name) + ' 手動填寫' + (r.local ? '（待上傳）' : '') + '</span><b>' + esc(r.qty) + '</b></div>').join('') + '</div>';
+    }
+    return '<div class="row' + selCls + (it.zero ? ' zero' : '') + (it.unitAlert ? ' ua' : '') + '" onclick="Staff.select(\'' + esc(it.code) + '\')"><div class="main">' +
+      '<div class="l1"><span class="code mono">' + esc(it.code) + '</span><span class="unitbig' + (it.unitAlert ? ' alert' : '') + '">' + esc(it.unit) + '</span>' + tags + '</div>' +
+      '<div class="nm">' + esc(it.name) + '</div>' + (it.generic && it.generic !== it.name ? '<div class="gn">' + esc(it.generic) + '</div>' : '') + boxes +
+      '</div><div class="side">' + side + '</div></div>';
+  },
+
+  setFilter(f) { this.filter = f; this.render(); },
+  toggleSort() { this.sort = this.sort === 'box' ? 'seq' : 'box'; this.render(); },
+
+  select(code, recId) {
+    this.sel = code; this.selBox = recId || null; this.expr = ''; this.calcResult = null; this.fillExpr = '';
+    this.render(); this.renderPad();
+    if (this.mode === 'direct') { const i = $('qty'); if (i) i.focus(); }
+  },
+
+  item() { return this.items.find(i => i.code === this.sel); },
+
+  renderPad() {
+    const pad = $('pad');
+    const it = this.sel && this.item();
+    if (!it) { pad.innerHTML = '<div class="hint">點選上方藥品開始填寫</div>'; return; }
+    const box = this.selBox ? it.recs.find(r => r.id === this.selBox) : null;
+    const m = this.mine(it);
+    const cur = box ? box.qty : (m ? m.qty : '');
+    let html = '<div class="cur"><span class="unitbig' + (it.unitAlert ? ' alert' : '') + '">' + esc(it.unit) + '</span><span class="t">' + esc(it.code) + '　' + esc(it.name) + '</span>' +
+      '<button class="linkbtn" onclick="Staff.select(null)">取消</button></div>';
+    if (box) html += '<div class="small" style="margin:-4px 0 6px;color:var(--c-warn)">' + esc(box.machine) + '號機 第 ' + esc(box.box) + ' 盒' + (box.qty === '' ? '：待人工確認，請填入數到的數量' : '：目前 ' + esc(box.qty)) + '</div>';
+    else if (this.loc.type === 'tosho') html += '<div class="small muted" style="margin:-4px 0 6px">這裡填的是你手動數到的數量，會和機器匯入的數量加總。補填盒號請點選盒號那一列。</div>';
+    html += '<div class="modes"><button class="' + (this.mode === 'direct' ? 'on' : '') + '" onclick="Staff.setMode(\'direct\')">直接輸入</button><button class="' + (this.mode === 'calc' ? 'on' : '') + '" onclick="Staff.setMode(\'calc\')">計算機</button></div>';
+    if (this.mode === 'direct') {
+      html += '<div class="direct"><input id="qty" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + esc(this.fillVal != null ? this.fillVal : cur) + '" placeholder="數量" oninput="Staff.fillExpr=\'\';$(\'exn\').textContent=\'\'" onkeydown="if(event.key===\'Enter\')Staff.submit()">' +
+        '<button class="btn pri" onclick="Staff.submit()">送出</button></div><div class="exprnote" id="exn">' + (this.fillExpr ? '算式：' + esc(this.fillExpr) : (m && m.expr ? '上次算式：' + esc(m.expr) : '')) + '</div>';
+    } else {
+      const keys = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', '(', ')', '+', 'C', '⌫', '=', '填入'];
+      html += '<div class="calc-disp"><div class="e" id="ce">' + esc(this.expr) + '</div><div class="r" id="cr">' + (this.calcResult == null ? '' : '＝ ' + this.calcResult) + '</div></div><div class="keys">' +
+        keys.map(k => '<button class="' + ('÷×−+()'.includes(k) ? 'op' : k === '填入' ? 'fill' : '') + '" onclick="Staff.key(\'' + k + '\')">' + k + '</button>').join('') + '</div>';
+    }
+    const o = box ? [] : this.others(it).filter(r => r.source !== 'tosho');
+    html += '<div class="sub"><span>' + (o.length ? '同區另有：' + o.map(r => esc(r.name) + ' ' + esc(r.qty)).join('、') : (m ? '你目前填了 ' + esc(m.qty) : '尚未填寫')) + '</span>' +
+      (m && !box ? '<button class="linkbtn warn" onclick="Staff.removeMine()">刪除我的紀錄</button>' : '') + '</div>';
+    pad.innerHTML = html;
+    this.fillVal = null;
+  },
+
+  setMode(m) { this.mode = m; store.set('mode', m); this.renderPad(); if (m === 'direct') { const i = $('qty'); if (i) i.focus(); } },
+
+  key(k) {
+    if (k === 'C') { this.expr = ''; this.calcResult = null; }
+    else if (k === '⌫') { this.expr = this.expr.slice(0, -1); this.calcResult = null; }
+    else if (k === '=') { try { this.calcResult = calcEval(this.expr); } catch (e) { toast(e.message, true); } }
+    else if (k === '填入') {
+      let v;
+      try { v = calcEval(this.expr); } catch (e) { return toast(e.message, true); }
+      if (v == null) return toast('請先輸入算式', true);
+      if (!Number.isInteger(v) || v < 0) return toast('計算結果是 ' + v + '，數量必須是 0 以上的整數，請檢查算式', true);
+      this.fillExpr = /[+\-−×÷*/()]/.test(this.expr) ? this.expr : '';
+      this.fillVal = String(v);
+      this.mode = 'direct'; store.set('mode', 'direct');
+      const fe = this.fillExpr;
+      this.renderPad(); this.fillExpr = fe;
+      $('exn').textContent = fe ? '算式：' + fe : '';
+      toast('已填入 ' + v + '，確認後按送出');
+      return;
+    } else {
+      if (this.calcResult != null && /[0-9(]/.test(k)) this.expr = '';
+      this.expr += k; this.calcResult = null;
+    }
+    $('ce').textContent = this.expr;
+    $('cr').textContent = this.calcResult == null ? '' : '＝ ' + this.calcResult;
+  },
+
+  async submit() {
+    const it = this.item(); if (!it) return;
+    const raw = ($('qty').value || '').trim();
+    if (!/^\d+$/.test(raw)) return toast('數量必須是 0 以上的整數', true);
+    const qty = String(Number(raw));
+    const expr = this.fillExpr || '';
+    const box = this.selBox ? it.recs.find(r => r.id === this.selBox) : null;
+    // R17 預設為零的品項填入大於 0 時再次確認
+    if (it.zero && Number(qty) > 0 && !(await confirmBox('請再次確認藥品', '這個藥品預設為零，請再次確認藥品名稱：\n\n' + it.code + '\n' + it.name + '\n單位：' + it.unit + '\n數量：' + qty, '確認無誤，送出'))) return;
+    const m = this.mine(it);
+    const others = box ? [] : this.others(it);
+    // R23 同區有其他人填寫時跳出提醒
+    if (others.length && !(await this.confirmOthers(it, others, !!m, qty))) return;
+    await this.send({ opId: uuid(), locId: this.loc.id, code: it.code, qty, expr, ack: others.map(r => r.id), recId: box ? box.id : undefined }, it);
+  },
+
+  confirmOthers(it, others, modify, qty) {
+    const list = others.map(r => '．' + r.name.replace(/（.*?）/, '') + (r.box ? '（' + r.machine + '號機 第 ' + r.box + ' 盒）' : '') + '：' + (r.qty === '' ? '待補' : r.qty)).join('\n');
+    const msg = modify
+      ? '此藥品在本區還有其他人的紀錄：\n' + list + '\n\n最後會與你的數量（' + qty + '）加總。確認繼續修改？'
+      : '此藥品在本區已有填寫紀錄：\n' + list + '\n\n你的數量（' + qty + '）將與其加總。請確認是否繼續？';
+    return confirmBox(it.code + ' ' + it.name, msg, modify ? '確認修改' : '確認加總');
+  },
+
+  async send(payload, it) {
+    let r;
+    try {
+      r = await api('save', payload, this.token);
+    } catch (e) {
+      if (!(e instanceof NetError)) return toast(e.message, true);
+      // R27 離線暫存
+      Sync.push({ type: 'save', payload: Object.assign({}, payload, { force: true }), label: it.code + ' ' + it.name + '：' + payload.qty, locId: payload.locId, code: it.code, me: this.me });
+      Sync.applyLocal(this);
+      this.afterSave(it, payload.qty, true);
+      return;
+    }
+    if (r.needConfirm) {
+      // 送出期間有其他人新填，重新確認
+      it.recs = (r.mine ? [r.mine] : []).concat(r.others);
+      this.render();
+      if (!(await this.confirmOthers(it, r.others, !!r.mine, payload.qty))) return this.renderPad();
+      payload.ack = r.others.map(o => o.id);
+      return this.send(payload, it);
+    }
+    if (!r.ok) return this.handleErr(r);
+    if (r.duplicate) toast('這筆已經送出過');
+    this.afterSave(it, payload.qty, false);
+    this.load(false);
+  },
+
+  afterSave(it, qty, offline) {
+    toast((offline ? '已暫存在手機（離線）' : '已送出') + '：' + it.code + ' ' + qty);
+    this.sel = null; this.selBox = null; this.fillExpr = '';
+    this.render(); this.renderPad();
+  },
+
+  async removeMine() {
+    const it = this.item(); const m = it && this.mine(it);
+    if (!m) return;
+    if (!(await confirmBox('刪除我的紀錄', it.code + ' ' + it.name + '\n你填的數量 ' + m.qty + ' 將被刪除（修改紀錄會保留）。', '刪除'))) return;
+    const payload = { opId: uuid(), locId: this.loc.id, code: it.code };
+    try {
+      const r = await api('remove', payload, this.token);
+      if (!r.ok) return this.handleErr(r);
+      toast('已刪除');
+    } catch (e) {
+      if (!(e instanceof NetError)) return toast(e.message, true);
+      Sync.push({ type: 'remove', payload, label: '刪除 ' + it.code, locId: payload.locId, code: it.code, me: this.me });
+      toast('已暫存刪除動作（離線）');
+    }
+    it.recs = it.recs.filter(r => r !== m);
+    this.sel = null; this.render(); this.renderPad(); this.load(false);
+  },
+
+  async addItem() {
+    const v = await dialog({
+      title: '新增清單外品項',
+      html: '<p class="small muted">清單裡找不到的藥品才需要新增。知道藥品代碼的話請填寫，系統會先檢查是否已在清單中。</p>' +
+        '<label class="field"><span>藥品代碼（選填）</span><input id="niCode" autocapitalize="characters"></label>' +
+        '<label class="field"><span>藥品名稱</span><input id="niName"></label>' +
+        '<label class="field"><span>單位（例如 TB、VI、BT）</span><input id="niUnit" autocapitalize="characters"></label>',
+      buttons: [{ label: '取消', value: null }, { label: '新增', cls: 'pri', value: bg => ({ code: bg.querySelector('#niCode').value.trim(), name: bg.querySelector('#niName').value.trim(), unit: bg.querySelector('#niUnit').value.trim() }) }]
+    });
+    if (!v) return;
+    if (!v.code && (!v.name || !v.unit)) return toast('請填寫藥品名稱與單位', true);
+    try {
+      const r = await api('addItem', Object.assign({ locId: this.loc.id }, v), this.token);
+      if (!r.ok) {
+        if (/名稱與單位/.test(r.error)) return toast('清單中沒有這個代碼，請填寫藥品名稱與單位', true);
+        return this.handleErr(r);
+      }
+      toast(r.exists ? '這個藥品已在清單中，已幫你選取' : '已新增 ' + r.code);
+      $('q').value = '';
+      await this.load(false);
+      this.select(r.code);
+      const row = document.querySelector('.row.sel'); if (row) row.scrollIntoView({ block: 'center' });
+    } catch (e) { toast(e.message, true); }
+  }
+};
+
+// ===== 離線佇列（R27 至 R29）=====
+const Sync = {
+  busy: false, started: false,
+  queue() { return store.get('queue', []); },
+  push(job) { const q = this.queue(); job.time = Date.now(); q.push(job); store.set('queue', q); this.paint(); },
+  start() {
+    if (this.started) return; this.started = true;
+    window.addEventListener('online', () => this.run());
+    setInterval(() => this.run(), 20000);
+    this.run();
+  },
+  paint() {
+    const n = this.queue().filter(j => !Staff.me || !j.me || j.me.empId === Staff.me.empId).length;
+    const text = n ? (navigator.onLine ? '有 ' + n + ' 筆資料等待上傳，連線後會自動送出' : '目前離線，有 ' + n + ' 筆資料暫存在手機') : (!navigator.onLine ? '目前離線，填寫的資料會先暫存在手機' : '');
+    ['homeSync', 'cntSync'].forEach(id => { const el = $(id); el.textContent = text; el.classList.toggle('hidden', !text); el.classList.toggle('off', !navigator.onLine); });
+  },
+  // 把還沒上傳的資料疊到畫面上
+  applyLocal(S) {
+    if (!S.loc || !S.me) return;
+    this.queue().forEach(j => {
+      if (j.locId !== S.loc.id || !j.me || j.me.empId !== S.me.empId) return;
+      const it = S.items.find(i => i.code === j.code); if (!it) return;
+      if (j.type === 'save' && j.payload.recId) {
+        const r = it.recs.find(x => x.id === j.payload.recId); if (r) { r.qty = j.payload.qty; r.local = true; }
+      } else if (j.type === 'save') {
+        let m = S.mine(it);
+        if (!m) { m = { id: j.payload.opId, empId: S.me.empId, name: S.me.name, qty: '', source: '' }; it.recs.push(m); }
+        m.qty = j.payload.qty; m.expr = j.payload.expr; m.local = true;
+      } else if (j.type === 'remove') {
+        const m = S.mine(it); if (m) it.recs = it.recs.filter(r => r !== m);
+      }
+    });
+  },
+  async run() {
+    this.paint();
+    if (this.busy || !navigator.onLine || !Staff.token) return;
+    const q = this.queue(); if (!q.length) return;
+    this.busy = true;
+    const merged = [], failed = [];
+    let sent = 0;
+    try {
+      while (true) {
+        const cur = this.queue(); if (!cur.length) break;
+        const job = cur[0];
+        if (!job.me || job.me.empId !== (Staff.me && Staff.me.empId)) { // 別人的暫存資料，等本人登入
+          const rest = cur.slice(1).concat([job]);
+          if (rest.every(j => !j.me || j.me.empId !== Staff.me.empId)) break;
+          store.set('queue', rest); continue;
+        }
+        let r;
+        try { r = await api(job.type, job.payload, Staff.token); }
+        catch (e) { if (e instanceof NetError) break; r = { ok: false, error: e.message }; }
+        const rest = this.queue().slice(1);
+        store.set('queue', rest);
+        if (!r.ok) failed.push(job.label + '（' + r.error + '）');
+        else { sent++; if (r.offlineMerged) merged.push(job.label); }
+      }
+    } finally { this.busy = false; this.paint(); }
+    if (sent) toast('已上傳暫存的 ' + sent + ' 筆資料');
+    if (merged.length) alertBox('離線資料已上傳', '以下品項在你離線期間，同區也有其他人填寫，數量已經互相加總，請確認是否重複盤點：\n\n' + merged.join('\n'));
+    if (failed.length) alertBox('有資料無法上傳', '以下資料被系統拒絕，請重新填寫：\n\n' + failed.join('\n'));
+    if (sent && Staff.loc) Staff.load(false);
+  }
+};
+window.addEventListener('offline', () => Sync.paint());
+
+// ===================================================================
+// 管理後台
+// ===================================================================
+let ExcelJSReady = null;
+function loadExcelJS() {
+  if (window.ExcelJS) return Promise.resolve();
+  if (!ExcelJSReady) ExcelJSReady = new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = CONFIG.EXCELJS_URL; s.onload = ok; s.onerror = () => { ExcelJSReady = null; no(new Error('無法載入 Excel 元件，請確認網路')); };
+    document.head.appendChild(s);
+  });
+  return ExcelJSReady;
+}
+const norm = s => String(s == null ? '' : s).replace(/\s/g, '');
+function cellText(c) { const t = c && c.text; return t == null ? '' : String(t).trim(); }
+function readFile(file) { return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('無法讀取檔案')); r.readAsArrayBuffer(file); }); }
+function pickFile(accept) {
+  return new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => ok(i.files[0] || null); i.click(); });
+}
+async function downloadWorkbook(wb, name) {
+  const buf = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+
+// R08 讀取盤點本 Excel
+const HEAD = { code: ['藥品代碼', '醫令代碼', '醫令碼', '代碼'], name: ['商品名', '品名', '藥品名稱'], generic: ['學名', '英文名', '英文品名'], unit: ['單位', '庫存單位', '盤點單位'] };
+async function parseInventoryXlsx(file) {
+  await loadExcelJS();
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await readFile(file));
+  let ws = wb.worksheets.find(w => norm(w.name) === '原始品項勿動');
+  let headRow = 0;
+  const findHead = w => { for (let r = 1; r <= Math.min(5, w.rowCount); r++) { let hit = false; w.getRow(r).eachCell(c => { if (HEAD.code.includes(norm(cellText(c)))) hit = true; }); if (hit) return r; } return 0; };
+  if (ws) headRow = findHead(ws);
+  if (!ws || !headRow) { ws = wb.worksheets.find(w => findHead(w)); headRow = ws ? findHead(ws) : 0; }
+  if (!ws) throw new Error('找不到含有「藥品代碼」標題的工作表');
+  const col = {};
+  ws.getRow(headRow).eachCell((c, i) => { const h = norm(cellText(c)); Object.keys(HEAD).forEach(k => { if (!col[k] && HEAD[k].includes(h)) col[k] = i; }); });
+  if (!col.code) throw new Error('找不到藥品代碼欄');
+  const items = [], skipped = [];
+  for (let r = headRow + 1; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r);
+    const g = k => col[k] ? cellText(row.getCell(col[k])) : '';
+    const it = { code: g('code'), name: g('name'), generic: g('generic'), unit: g('unit') };
+    if (!it.code) { if (it.name || it.generic || it.unit) skipped.push(r); continue; }
+    items.push(it);
+  }
+  return { sheet: ws.name, headRow, col, items, skipped };
+}
+
+// R36 TOSHO TXT（Big5，Tab 分隔）
+async function parseToshoTxt(file) {
+  const buf = await readFile(file);
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder('big5').decode(buf); }
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length) throw new Error('檔案是空的');
+  const head = lines[0].split('\t').map(norm);
+  const idx = n => head.indexOf(n);
+  const iBox = idx('盒號'), iCode = idx('藥品代碼'), iName = idx('藥品名稱'), iQty = idx('藥品數量'), iShort = idx('藥量不足');
+  if (iBox < 0 || iCode < 0) throw new Error('第一列找不到「盒號」與「藥品代碼」標題，請確認是 TOSHO 匯出的檔案');
+  const rows = lines.slice(1).map(l => { const c = l.split('\t').map(x => x.trim()); return { box: c[iBox] || '', code: c[iCode] || '', name: iName >= 0 ? c[iName] || '' : '', qty: iQty >= 0 ? c[iQty] || '' : undefined, short: iShort >= 0 ? c[iShort] || '' : '' }; }).filter(r => r.box);
+  return { kind: iQty >= 0 ? 'qty' : 'map', rows };
+}
+function guessMachine(name) {
+  const m = /(\d+)\s*(號|台)/.exec(name) || /[_\-](\d{1,2})(?=\D*$)/.exec(name);
+  return m ? String(Number(m[1])) : '';
+}
+
+const Admin = {
+  token: null, me: null, batches: [], batchId: null, tab: 'overview', cache: {},
+  TABS: [['overview', '總覽'], ['items', '品項設定'], ['summary', '彙整'], ['tosho', 'TOSHO'], ['logs', '紀錄'], ['batches', '盤點批次'], ['settings', '設定']],
+
+  async start() {
+    const s = store.get('admin');
+    if (!s) return show('aLogin');
+    this.token = s.token; this.me = s.me;
+    show('admin');
+    $('adMe').textContent = this.me.name;
+    $('tabs').innerHTML = this.TABS.map(t => '<button data-t="' + t[0] + '" onclick="Admin.go(\'' + t[0] + '\')">' + t[1] + '</button>').join('');
+    await this.loadBatches();
+    this.go(this.tab);
+  },
+
+  async login() {
+    try {
+      const r = await api('adminLogin', { account: $('adAcc').value.trim(), password: $('adPw').value });
+      if (!r.ok) return toast(r.error, true);
+      store.set('admin', { token: r.token, me: r.me });
+      $('adPw').value = '';
+      await this.start();
+      if (r.me.defaultPassword) alertBox('請修改密碼', '你目前使用預設密碼 admin1234，請到「設定」分頁修改密碼。');
+    } catch (e) { toast(e.message, true); }
+  },
+  logout() { store.del('admin'); this.token = null; show('aLogin'); },
+
+  async call(action, data = {}) {
+    let r;
+    try { r = await api(action, data, this.token); } catch (e) { toast(e.message, true); throw e; }
+    if (!r.ok && !r.needConfirm) {
+      if (/登入|權限/.test(r.error || '')) { this.logout(); }
+      toast(r.error || '發生錯誤', true);
+      throw new Error(r.error);
+    }
+    return r;
+  },
+
+  async loadBatches() {
+    const r = await this.call('listBatches');
+    this.batches = r.batches;
+    if (!this.batches.find(b => b.id === this.batchId)) {
+      const open = this.batches.find(b => b.status === '盤點中');
+      this.batchId = (open || this.batches[0] || {}).id || null;
+    }
+    $('batchSel').innerHTML = this.batches.length ? this.batches.map(b => '<option value="' + b.id + '"' + (b.id === this.batchId ? ' selected' : '') + '>' + esc(b.name) + '（' + b.status + '）</option>').join('') : '<option>尚未建立盤點</option>';
+  },
+  batch() { return this.batches.find(b => b.id === this.batchId); },
+  selectBatch(id) { this.batchId = id; this.cache = {}; this.go(this.tab); },
+
+  go(tab) {
+    this.tab = tab;
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+    const body = $('aBody');
+    if (!this.batchId && !['batches', 'settings'].includes(tab)) {
+      body.innerHTML = '<div class="card">還沒有盤點批次。請到「盤點批次」上傳盤點本，建立第一次盤點。<p><button class="btn pri" onclick="Admin.go(\'batches\')">前往盤點批次</button></p></div>';
+      return;
+    }
+    body.innerHTML = '<p class="muted">載入中…</p>';
+    this['tab_' + tab]().catch(e => { body.innerHTML = '<div class="card">' + esc(e.message) + '</div>'; });
+  },
+
+  // ----- 總覽 -----
+  async tab_overview() {
+    const r = await this.call('summary', { batchId: this.batchId });
+    this.cache.summary = r;
+    const its = r.items;
+    const counted = its.filter(i => i.counted).length, zero = its.filter(i => !i.counted && i.zero).length;
+    const unc = its.filter(i => i.total === null).length, manual = its.filter(i => i.manual).length, pend = its.reduce((s, i) => s + i.pending, 0);
+    const b = r.batch;
+    let h = '<div class="toolbar"><h2 class="sec" style="margin:0;flex:1">' + esc(b.name) + ' <span class="tag">' + esc(b.type) + '</span> <span class="tag ' + (b.status === '盤點中' ? 'ok' : '') + '">' + esc(b.status) + '</span></h2>' +
+      '<span class="small muted">更新於 ' + esc(r.time) + '</span><button class="btn sm" onclick="Admin.go(\'overview\')">重新整理</button>' +
+      '<button class="btn pri sm" onclick="Admin.exportBook()">匯出全品項盤點本</button><button class="btn sm" onclick="Admin.exportDetail()">下載盤點明細</button></div>';
+    h += '<div class="stats">' +
+      '<div class="stat"><span class="small muted">品項總數</span><b>' + its.length + '</b></div>' +
+      '<div class="stat"><span class="small muted">已有盤點數量</span><b>' + counted + '</b></div>' +
+      '<div class="stat"><span class="small muted">預設為零（未填）</span><b>' + zero + '</b></div>' +
+      '<div class="stat"><span class="small muted">尚未盤點</span><b>' + unc + '</b></div>' +
+      '<div class="stat"><span class="small muted">TOSHO 待人工確認</span><b style="color:' + (pend ? 'var(--c-warn)' : 'inherit') + '">' + pend + '</b></div>' +
+      '<div class="stat"><span class="small muted">同仁手動新增</span><b>' + manual + '</b></div></div>';
+    h += '<div class="card"><h2 class="sec">各位置進度</h2><table class="t"><thead><tr><th>位置</th><th style="width:50%">進度</th><th class="num">已盤／應盤</th><th class="num">待確認</th></tr></thead><tbody>' +
+      r.progress.map(p => { const pct = p.total ? Math.round(p.done / p.total * 100) : 0; return '<tr><td>' + esc(p.name) + '</td><td><div class="pbar"><i style="width:' + pct + '%"></i></div></td><td class="num">' + p.done + ' / ' + p.total + '（' + pct + '%）</td><td class="num">' + (p.pending || '') + '</td></tr>'; }).join('') +
+      '</tbody></table><p class="small muted">應盤品項不含「預設為零」且沒人填寫的品項。</p></div>';
+    $('aBody').innerHTML = h;
+  },
+
+  // ----- 品項設定（R15 至 R19）-----
+  async tab_items() {
+    const r = await this.call('adminItems', { batchId: this.batchId });
+    this.items = r.items; this.itemLocs = r.locations.filter(l => l.active);
+    this.dirty = {}; this.page = 0;
+    $('aBody').innerHTML = '<div class="toolbar"><input type="search" id="itQ" placeholder="搜尋代碼、品名、盒號" oninput="Admin.page=0;Admin.renderItems()">' +
+      '<select id="itF" onchange="Admin.page=0;Admin.renderItems()"><option value="">全部品項</option><option value="new">新品項（待確認）</option><option value="manual">手動新增</option><option value="ua">單位提醒</option><option value="zero">預設為零</option><option value="box">有 TOSHO 盒號</option><option value="set">有指定位置</option></select>' +
+      '<span style="flex:1"></span><button class="btn pri" id="itSave" onclick="Admin.saveItems()" disabled>儲存變更</button></div>' +
+      '<div class="legend"><span>位置都不勾 = 出現在所有一般位置（TOSHO 只列有盒號的品項）</span><span>點單位格子 = 開關單位提醒</span><span>點位置欄標題 = 目前篩選結果全部勾選或取消（可先用搜尋篩選）</span><span><span class="tag new">新</span> 上次沒有的品項</span><span><span class="tag manual">手動</span> 同仁新增</span></div>' +
+      '<div class="tbl-wrap" id="itTbl"></div><div class="pager" id="itPager"></div>';
+    this.renderItems();
+  },
+  itemFiltered() {
+    const q = ($('itQ') || {}).value ? $('itQ').value.trim().toLowerCase() : '';
+    const f = ($('itF') || {}).value || '';
+    return this.items.filter(it => {
+      const d = Object.assign({}, it, this.dirty[it.code] || {});
+      if (q && !(d.code + ' ' + d.name + ' ' + d.generic + ' ' + d.boxes).toLowerCase().includes(q)) return false;
+      if (f === 'new') return d.isNew; if (f === 'manual') return d.manual; if (f === 'ua') return d.unitAlert; if (f === 'zero') return d.zero;
+      if (f === 'box') return !!d.boxes; if (f === 'set') return d.locs.length > 0;
+      return true;
+    });
+  },
+  renderItems() {
+    const PS = 100, list = this.itemFiltered(), pages = Math.max(1, Math.ceil(list.length / PS));
+    if (this.page >= pages) this.page = pages - 1;
+    const rows = list.slice(this.page * PS, this.page * PS + PS);
+    this.pageCodes = rows.map(r => r.code);
+    const L = this.itemLocs;
+    let h = '<table class="t"><thead><tr><th>代碼</th><th>商品名／學名</th><th class="c">單位</th><th class="c">預設為零</th>' +
+      L.map(l => '<th class="c loccol" title="點一下：目前篩選結果全部勾選或取消" onclick="Admin.toggleCol(\'' + l.id + '\')">' + esc(l.name) + '</th>').join('') + '<th>盒號</th><th></th></tr></thead><tbody>';
+    h += rows.map(it => {
+      const dd = this.dirty[it.code] || {}, d = Object.assign({}, it, dd);
+      return '<tr class="' + (d.manual ? 'manual ' : '') + (d.isNew ? 'newi' : '') + '"><td class="mono">' + esc(d.code) + (d.isNew ? ' <span class="tag new">新</span>' : '') + (d.manual ? ' <span class="tag manual">手動</span>' : '') + '</td>' +
+        '<td class="wrap">' + esc(d.name) + (d.generic && d.generic !== d.name ? '<br><span class="muted small">' + esc(d.generic) + '</span>' : '') + (d.manual ? '<br><span class="small muted">新增者：' + esc(d.addedBy) + '</span>' : '') + '</td>' +
+        '<td class="c unitcell' + (d.unitAlert ? ' on' : '') + (dd.unitAlert !== undefined ? ' dirty' : '') + '" title="點一下開關單位提醒" onclick="Admin.setItem(\'' + esc(d.code) + '\',\'unitAlert\',' + !d.unitAlert + ')">' + esc(d.unit) + '</td>' +
+        '<td class="c' + (dd.zero !== undefined ? ' dirty' : '') + '"><input type="checkbox"' + (d.zero ? ' checked' : '') + ' onchange="Admin.setItem(\'' + esc(d.code) + '\',\'zero\',this.checked)"></td>' +
+        L.map(l => '<td class="c' + (dd.locs !== undefined ? ' dirty' : '') + '"><input type="checkbox"' + (d.locs.includes(l.id) ? ' checked' : '') + ' onchange="Admin.toggleLoc(\'' + esc(d.code) + '\',\'' + l.id + '\',this.checked)"></td>').join('') +
+        '<td class="small">' + esc((d.boxes || '').split(',').join('、')) + '</td><td>' + (d.isNew ? '<button class="btn sm" onclick="Admin.setItem(\'' + esc(d.code) + '\',\'isNew\',false)">確認</button>' : '') + '</td></tr>';
+    }).join('');
+    $('itTbl').innerHTML = h + '</tbody></table>';
+    $('itPager').innerHTML = '共 ' + list.length + ' 項　<button class="btn sm" ' + (this.page ? '' : 'disabled') + ' onclick="Admin.page--;Admin.renderItems()">上一頁</button> 第 ' + (this.page + 1) + ' / ' + pages + ' 頁 <button class="btn sm" ' + (this.page < pages - 1 ? '' : 'disabled') + ' onclick="Admin.page++;Admin.renderItems()">下一頁</button>';
+    const n = Object.keys(this.dirty).length;
+    $('itSave').disabled = !n; $('itSave').textContent = n ? '儲存變更（' + n + ' 項）' : '儲存變更';
+  },
+  setItem(code, k, v) {
+    const it = this.items.find(i => i.code === code);
+    const d = this.dirty[code] = this.dirty[code] || {};
+    if (it[k] === v) delete d[k]; else d[k] = v;
+    if (!Object.keys(d).length) delete this.dirty[code];
+    this.renderItems();
+  },
+  toggleLoc(code, locId, on) {
+    const it = this.items.find(i => i.code === code);
+    const cur = (this.dirty[code] && this.dirty[code].locs) || it.locs;
+    const next = on ? cur.concat([locId]).filter((x, i, a) => a.indexOf(x) === i) : cur.filter(x => x !== locId);
+    const same = next.length === it.locs.length && next.every(x => it.locs.includes(x));
+    this.setItemRaw(code, 'locs', same ? undefined : next);
+  },
+  setItemRaw(code, k, v) {
+    const d = this.dirty[code] = this.dirty[code] || {};
+    if (v === undefined) delete d[k]; else d[k] = v;
+    if (!Object.keys(d).length) delete this.dirty[code];
+    this.renderItems();
+  },
+  async toggleCol(locId) {
+    const codes = this.itemFiltered().map(r => r.code);
+    const ln = (this.itemLocs.find(l => l.id === locId) || {}).name;
+    const curOf = c => { const it = this.items.find(i => i.code === c); return (this.dirty[c] && this.dirty[c].locs) || it.locs; };
+    const allOn = codes.every(c => curOf(c).includes(locId));
+    if (!(await confirmBox(ln, (allOn ? '取消' : '勾選') + '目前篩選結果的全部 ' + codes.length + ' 項？（按「儲存變更」後才會生效）', '確定'))) return;
+    codes.forEach(c => {
+      const it = this.items.find(i => i.code === c), cur = curOf(c);
+      const next = allOn ? cur.filter(x => x !== locId) : cur.concat(cur.includes(locId) ? [] : [locId]);
+      const same = next.length === it.locs.length && next.every(x => it.locs.includes(x));
+      const d = this.dirty[c] = this.dirty[c] || {};
+      if (same) delete d.locs; else d.locs = next;
+      if (!Object.keys(d).length) delete this.dirty[c];
+    });
+    this.renderItems();
+  },
+  async saveItems() {
+    const changes = Object.keys(this.dirty).map(code => Object.assign({ code }, this.dirty[code]));
+    const r = await this.call('updateItems', { batchId: this.batchId, changes });
+    changes.forEach(c => { const it = this.items.find(i => i.code === c.code); Object.assign(it, c); });
+    this.dirty = {};
+    toast('已儲存 ' + r.updated + ' 項設定');
+    this.renderItems();
+  },
+
+  // ----- 彙整（R30、R31）-----
+  async tab_summary() {
+    const r = await this.call('summary', { batchId: this.batchId });
+    this.cache.summary = r; this.sPage = 0;
+    $('aBody').innerHTML = '<div class="toolbar"><input type="search" id="smQ" placeholder="搜尋代碼、品名" oninput="Admin.sPage=0;Admin.renderSummary()">' +
+      '<select id="smF" onchange="Admin.sPage=0;Admin.renderSummary()"><option value="">全部品項</option><option value="unc">尚未盤點</option><option value="done">已盤點</option><option value="zero">預設為零</option><option value="manual">手動新增</option><option value="pend">TOSHO 待確認</option><option value="new">新品項</option><option value="multi">多人填寫</option></select>' +
+      '<span class="small muted" style="flex:1">更新於 ' + esc(r.time) + '</span><button class="btn sm" onclick="Admin.go(\'summary\')">重新整理</button></div>' +
+      '<div class="legend"><span>點一列可看明細與修改</span><span>空白 = 這個位置沒人填</span><span><span class="tag">未盤</span> 總量尚無資料</span></div>' +
+      '<div class="tbl-wrap" id="smTbl"></div><div class="pager" id="smPager"></div>';
+    this.renderSummary();
+  },
+  renderSummary() {
+    const r = this.cache.summary; const L = r.locations.filter(l => l.active || r.items.some(i => i.per[l.id] != null));
+    const q = $('smQ').value.trim().toLowerCase(), f = $('smF').value;
+    const list = r.items.filter(it => {
+      if (q && !(it.code + ' ' + it.name + ' ' + it.generic).toLowerCase().includes(q)) return false;
+      if (f === 'unc') return it.total === null; if (f === 'done') return it.counted; if (f === 'zero') return it.zero;
+      if (f === 'manual') return it.manual; if (f === 'pend') return it.pending > 0; if (f === 'new') return it.isNew; if (f === 'multi') return it.writers.length > 1;
+      return true;
+    });
+    const PS = 200, pages = Math.max(1, Math.ceil(list.length / PS));
+    if (this.sPage >= pages) this.sPage = pages - 1;
+    const rows = list.slice(this.sPage * PS, this.sPage * PS + PS);
+    $('smTbl').innerHTML = '<table class="t"><thead><tr><th>代碼</th><th>商品名</th><th class="c">單位</th>' + L.map(l => '<th class="num">' + esc(l.name) + '</th>').join('') + '<th class="num">總量</th><th>填寫人</th><th>狀態</th></tr></thead><tbody>' +
+      rows.map(it => '<tr class="click' + (it.total === null ? ' unc' : '') + (it.manual ? ' manual' : '') + '" onclick="Admin.detail(\'' + esc(it.code) + '\')"><td class="mono">' + esc(it.code) + '</td><td class="wrap">' + esc(it.name) + '</td><td class="c' + (it.unitAlert ? ' unitcell on' : '') + '">' + esc(it.unit) + '</td>' +
+        L.map(l => '<td class="num">' + (it.per[l.id] != null ? it.per[l.id] : '') + '</td>').join('') +
+        '<td class="num"><b>' + (it.total === null ? '' : it.total) + '</b></td><td class="small">' + esc(it.writers.join('、')) + '</td><td>' +
+        (it.total === null ? '<span class="tag">未盤</span> ' : '') + (it.zero ? '<span class="tag zero">預設為零</span> ' : '') + (it.manual ? '<span class="tag manual">手動新增</span> ' : '') + (it.pending ? '<span class="tag pend">待確認 ' + it.pending + '</span> ' : '') + (it.isNew ? '<span class="tag new">新品項</span>' : '') + '</td></tr>').join('') + '</tbody></table>';
+    $('smPager').innerHTML = '共 ' + list.length + ' 項　<button class="btn sm" ' + (this.sPage ? '' : 'disabled') + ' onclick="Admin.sPage--;Admin.renderSummary()">上一頁</button> 第 ' + (this.sPage + 1) + ' / ' + pages + ' 頁 <button class="btn sm" ' + (this.sPage < pages - 1 ? '' : 'disabled') + ' onclick="Admin.sPage++;Admin.renderSummary()">下一頁</button>';
+  },
+
+  async detail(code) {
+    const s = this.cache.summary; const it = s.items.find(i => i.code === code);
+    const r = await this.call('itemDetail', { batchId: this.batchId, code });
+    const locName = id => (s.locations.find(l => l.id === id) || {}).name || id;
+    const recs = r.records.filter(x => !x.deleted);
+    const html = '<p class="small muted" style="margin-top:0">' + esc(it.generic || '') + '　單位 ' + esc(it.unit) + (it.boxes ? '　盒號 ' + esc(it.boxes) : '') + '</p>' +
+      '<table class="t"><thead><tr><th>位置</th><th>填寫人</th><th class="num">數量</th><th>算式</th><th>來源</th><th>更新時間</th><th></th></tr></thead><tbody>' +
+      (recs.length ? recs.map(x => '<tr><td>' + esc(locName(x.locId)) + '</td><td>' + esc(x.name) + '</td><td class="num"><b>' + (x.qty === '' ? '<span class="tag pend">待確認</span>' : esc(x.qty)) + '</b></td><td class="small">' + esc(x.expr) + '</td><td class="small">' + (x.source === 'tosho' ? esc(x.machine) + '號機 第 ' + esc(x.box) + ' 盒' : '手動') + '</td><td class="small">' + esc(x.updatedAt) + '</td>' +
+        '<td><button class="btn sm" onclick="Admin.editRec(\'' + x.id + '\',\'' + esc(x.qty) + '\')">修改</button> <button class="btn sm warn" onclick="Admin.delRec(\'' + x.id + '\')">刪除</button></td></tr>').join('') : '<tr><td colspan="7" class="muted">還沒有任何紀錄</td></tr>') + '</tbody></table>' +
+      '<p><button class="btn sm" onclick="Admin.addRec(\'' + esc(code) + '\')">＋ 管理者新增一筆</button></p>' +
+      '<h3 style="font-size:1rem">修改紀錄</h3><div style="max-height:220px;overflow:auto"><table class="t"><tbody>' +
+      (r.logs.length ? r.logs.map(l => '<tr><td class="small">' + esc(l.time) + '</td><td class="small">' + esc(l.actor) + '</td><td class="small">' + esc(l.action) + '</td><td class="small">' + esc(locName(l.locId)) + '</td><td class="small num">' + esc(l.oldQty) + ' → ' + esc(l.newQty) + '</td><td class="small wrap">' + esc(l.note) + '</td></tr>').join('') : '<tr><td class="muted">沒有修改紀錄</td></tr>') + '</tbody></table></div>';
+    this.detailCode = code;
+    await dialog({ title: code + '　' + it.name, html, wide: true, buttons: [{ label: '關閉', value: true }] });
+  },
+  closeModal() { const m = document.querySelector('.modal-bg'); if (m) m.remove(); },
+  async editRec(id, qty) {
+    const v = await dialog({ title: '修改數量', html: '<label class="field"><span>數量</span><input id="erQ" inputmode="numeric" value="' + esc(qty) + '"></label><label class="field"><span>修改原因（會寫入修改紀錄）</span><input id="erN"></label>', buttons: [{ label: '取消', value: null }, { label: '儲存', cls: 'pri', value: bg => ({ qty: bg.querySelector('#erQ').value.trim(), note: bg.querySelector('#erN').value.trim() }) }] });
+    if (!v) return;
+    await this.call('adminSaveRecord', { batchId: this.batchId, recordId: id, qty: v.qty, note: v.note });
+    toast('已修改'); await this.refreshDetail();
+  },
+  async delRec(id) {
+    const note = await dialog({ title: '刪除這筆紀錄', html: '<label class="field"><span>刪除原因（會寫入修改紀錄）</span><input id="drN"></label>', buttons: [{ label: '取消', value: null }, { label: '刪除', cls: 'warn', value: bg => bg.querySelector('#drN').value.trim() }] });
+    if (note === null) return;
+    await this.call('adminDeleteRecord', { recordId: id, note });
+    toast('已刪除'); await this.refreshDetail();
+  },
+  async addRec(code) {
+    const L = this.cache.summary.locations.filter(l => l.active);
+    const v = await dialog({ title: '管理者新增一筆', html: '<label class="field"><span>位置</span><select id="arL">' + L.map(l => '<option value="' + l.id + '">' + esc(l.name) + '</option>').join('') + '</select></label><label class="field"><span>數量</span><input id="arQ" inputmode="numeric"></label><label class="field"><span>備註</span><input id="arN"></label>', buttons: [{ label: '取消', value: null }, { label: '新增', cls: 'pri', value: bg => ({ locId: bg.querySelector('#arL').value, qty: bg.querySelector('#arQ').value.trim(), note: bg.querySelector('#arN').value.trim() }) }] });
+    if (!v) return;
+    await this.call('adminSaveRecord', Object.assign({ batchId: this.batchId, code }, v));
+    toast('已新增'); await this.refreshDetail();
+  },
+  async refreshDetail() {
+    this.closeModal();
+    const r = await this.call('summary', { batchId: this.batchId });
+    this.cache.summary = r;
+    if (this.tab === 'summary') this.renderSummary();
+    this.detail(this.detailCode);
+  },
+
+  // ----- TOSHO（R36 至 R47）-----
+  async tab_tosho() {
+    const [st, set, rep] = await Promise.all([this.call('toshoStatus', { batchId: this.batchId }), this.call('getSettings'), this.call('reports', { batchId: this.batchId })]);
+    this.settings = set;
+    const mapRep = rep.reports.find(x => x.kind === 'TOSHO盒號對照');
+    let h = '<div class="grid2"><div class="card"><h2 class="sec">一、盤點前：上傳盒號對照檔</h2><p class="small muted">三台的盒號相同，只要上傳一份（例如 1131224_tosho_4.TXT）。系統會用藥品代碼比對盤點本，把盒號帶進品項，助理可以用盒號搜尋與排序。</p>' +
+      '<button class="btn pri" onclick="Admin.uploadMap()">選擇盒號對照檔</button> ' + (mapRep ? '<button class="btn" onclick="Admin.downloadBoxList()">下載盒號對照清單 Excel</button>' : '') +
+      (mapRep ? '<div class="rep">最近一次：' + esc(mapRep.time) + '<br>' + esc(mapRep.summary) + '</div>' : '') + '</div>' +
+      '<div class="card"><h2 class="sec">二、盤點當天：上傳各台數量檔</h2><p class="small muted">每台各上傳一份（例如 1130726盤點-4號.TXT）。系統依藥品代碼把各盒數量加總到「TOSHO 包藥機」位置。數量空白的盒號會列為「待人工確認」，讓同仁補填。</p>' +
+      '<table class="t"><thead><tr><th>機號</th><th class="num">已匯入筆數</th><th class="num">待人工確認</th><th></th></tr></thead><tbody>' +
+      st.machines.map(m => '<tr><td>' + esc(m.machine) + ' 號機</td><td class="num">' + m.rows + '</td><td class="num">' + (m.pending ? '<span class="tag pend">' + m.pending + '</span>' : '') + '</td><td><button class="btn sm pri" onclick="Admin.uploadQty(\'' + m.machine + '\')">上傳數量檔</button></td></tr>').join('') +
+      '</tbody></table><p class="small muted">機台清單可以在「設定」修改。</p></div></div>';
+    h += '<div class="card" style="margin-top:16px"><h2 class="sec">匯入報告</h2>' + (rep.reports.filter(x => /TOSHO/.test(x.kind)).map(x => this.reportHtml(x)).join('') || '<p class="muted small">還沒有匯入紀錄</p>') + '</div>';
+    $('aBody').innerHTML = h;
+  },
+  reportHtml(x) {
+    let d = {}; try { d = JSON.parse(x.detail); } catch (e) {}
+    const li = (arr, f) => arr && arr.length ? '<ul>' + arr.map(f).join('') + '</ul>' : '';
+    let h = '<div class="rep"><b>' + esc(x.kind) + '</b>　<span class="small muted">' + esc(x.time) + '　' + esc(x.actor) + (d.fileName ? '　' + esc(d.fileName) : '') + '</span><br>' + esc(x.summary);
+    if (d.multi && d.multi.length) h += '<div class="small" style="margin-top:6px">同一藥品多個盒號：' + d.multi.map(m => esc(m.code) + '（' + m.boxes.join('、') + '）').join('、') + '</div>';
+    if (d.unmatched && d.unmatched.length) h += '<details><summary class="small">對不到盤點本的代碼 ' + d.unmatched.length + ' 筆（可能代碼已更換，請確認）</summary>' + li(d.unmatched, r => '<li class="small">盒 ' + esc(r.box) + '　' + esc(r.code) + '　' + esc(r.name) + (r.qty !== undefined ? '　數量 ' + esc(r.qty) : '') + '</li>') + '</details>';
+    if (d.odd && d.odd.length) h += '<details open><summary class="small">代碼有異常字元 ' + d.odd.length + ' 筆（系統沒有自動修正）</summary>' + li(d.odd, r => '<li class="small">盒 ' + esc(r.box) + '　「' + esc(r.code) + '」　' + esc(r.name) + '</li>') + '</details>';
+    if (d.blank && d.blank.length) h += '<details><summary class="small">數量空白，列為待人工確認 ' + d.blank.length + ' 筆</summary>' + li(d.blank, r => '<li class="small">盒 ' + esc(r.box) + '　' + esc(r.code) + '　' + esc(r.name) + '</li>') + '</details>';
+    if (d.newCodes && d.newCodes.length) h += '<details><summary class="small">新品項 ' + d.newCodes.length + ' 項</summary><div class="small">' + d.newCodes.map(esc).join('、') + '</div></details>';
+    if (d.dropped && d.dropped.length) h += '<details><summary class="small">上次有、本次沒有 ' + d.dropped.length + ' 項</summary><div class="small">' + d.dropped.map(esc).join('、') + '</div></details>';
+    if (d.skippedRows && d.skippedRows.length) h += '<div class="small">略過沒有藥品代碼的列：第 ' + d.skippedRows.join('、') + ' 列</div>';
+    return h + '</div>';
+  },
+  async uploadMap() {
+    const f = await pickFile('.txt,.TXT,text/plain'); if (!f) return;
+    let p; try { p = await parseToshoTxt(f); } catch (e) { return alertBox('無法讀取', e.message); }
+    if (p.kind !== 'map' && !(await confirmBox('這好像是數量檔', '這個檔案有「藥品數量」欄，看起來是盤點當天的數量檔。仍要當作盒號對照檔使用嗎？', '仍要使用'))) return;
+    const r = await this.call('toshoMap', { batchId: this.batchId, fileName: f.name, rows: p.rows.map(x => ({ box: x.box, code: x.code, name: x.name })) });
+    await alertBox('盒號對照完成', '盒號共 ' + r.report.totalBoxes + '，空盒 ' + r.report.empty + '，對到盤點本 ' + r.report.matchedBoxes + ' 盒（' + r.report.matchedItems + ' 種藥），對不到 ' + r.report.unmatched.length + ' 盒，異常代碼 ' + r.report.odd.length + ' 盒。\n詳細內容請看下方匯入報告。');
+    this.go('tosho');
+  },
+  async uploadQty(machine) {
+    const f = await pickFile('.txt,.TXT,text/plain'); if (!f) return;
+    let p; try { p = await parseToshoTxt(f); } catch (e) { return alertBox('無法讀取', e.message); }
+    if (p.kind !== 'qty') return alertBox('檔案格式不對', '這個檔案沒有「藥品數量」欄，看起來是盒號對照檔。請到左邊「盒號對照檔」上傳。');
+    const guess = guessMachine(f.name);
+    const opts = (this.settings.toshoMachines || []).map(m => '<option value="' + m + '"' + (m === (guess || machine) ? ' selected' : '') + '>' + m + ' 號機</option>').join('');
+    const pick = await dialog({ title: '確認機號', html: '<p class="small">檔名：' + esc(f.name) + '<br>共 ' + p.rows.length + ' 筆。' + (guess && guess !== machine ? '<br><b style="color:var(--c-warn)">檔名看起來是 ' + guess + ' 號機，請確認。</b>' : '') + '</p><label class="field"><span>這份檔案是哪一台？</span><select id="mcSel">' + opts + '</select></label>', buttons: [{ label: '取消', value: null }, { label: '匯入', cls: 'pri', value: bg => bg.querySelector('#mcSel').value }] });
+    if (!pick) return;
+    const data = { batchId: this.batchId, machine: pick, fileName: f.name, rows: p.rows };
+    let r = await this.call('toshoQty', data);
+    while (r.needConfirm) {
+      if (!(await confirmBox(r.needConfirm === 'replace' ? '取代舊資料？' : '內容和其他台相同', r.message, '繼續匯入'))) return;
+      if (r.needConfirm === 'replace') data.replace = true; else data.confirmSame = true;
+      r = await this.call('toshoQty', data);
+    }
+    await alertBox(pick + ' 號機匯入完成', '匯入 ' + r.report.imported + ' 筆，數量空白（待人工確認）' + r.report.blank.length + ' 筆，對不到盤點本 ' + r.report.unmatched.length + ' 筆，異常代碼 ' + r.report.odd.length + ' 筆。');
+    this.go('tosho');
+  },
+  async downloadBoxList() {
+    const rep = (await this.call('reports', { batchId: this.batchId })).reports.find(x => x.kind === 'TOSHO盒號對照');
+    const items = (await this.call('adminItems', { batchId: this.batchId })).items;
+    let d = {}; try { d = JSON.parse(rep.detail); } catch (e) {}
+    if (!d.rows) return alertBox('無法產生', '請重新上傳一次盒號對照檔。');
+    await loadExcelJS();
+    const by = {}; items.forEach(i => by[i.code] = i);
+    const multi = {}; d.rows.forEach(r => { if (r.code) (multi[r.code] = multi[r.code] || []).push(r.box); });
+    const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('盒號對照清單');
+    ws.columns = [{ header: '盒號', width: 7 }, { header: '藥品代碼', width: 12 }, { header: '商品名（盤點本）', width: 40 }, { header: '學名（盤點本）', width: 40 }, { header: '單位', width: 7 }, { header: 'TOSHO 藥名', width: 36 }, { header: '狀態', width: 12 }, { header: '同藥品其他盒號', width: 16 }];
+    d.rows.forEach(r => {
+      const it = by[r.code];
+      const st = !r.code ? '空盒' : it ? '在盤點本' : '不在盤點本';
+      const row = ws.addRow([Number(r.box) || r.box, r.code, it ? it.name : '', it ? it.generic : '', it ? it.unit : '', r.name, st, r.code ? (multi[r.code] || []).filter(b => b !== r.box).join('、') : '']);
+      if (st !== '在盤點本') row.eachCell({ includeEmpty: true }, c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: st === '空盒' ? 'FFE0E0E0' : 'FFF9DCA4' } }; });
+    });
+    ws.getRow(1).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }]; ws.autoFilter = 'A1:H1';
+    await downloadWorkbook(wb, 'TOSHO盒號對照清單_' + (this.batch() || {}).name + '.xlsx');
+  },
+
+  // ----- 紀錄 -----
+  async tab_logs() {
+    const [lg, rep] = await Promise.all([this.call('logs', { batchId: this.batchId }), this.call('reports', { batchId: this.batchId })]);
+    this.cache.logs = lg.logs;
+    $('aBody').innerHTML = '<div class="toolbar"><input type="search" id="lgQ" placeholder="搜尋操作人、代碼、動作" oninput="Admin.renderLogs()"><span class="small muted">最近 1000 筆</span></div><div class="tbl-wrap" id="lgTbl" style="max-height:60vh"></div>' +
+      '<div class="card" style="margin-top:16px"><h2 class="sec">匯入報告</h2>' + (rep.reports.map(x => this.reportHtml(x)).join('') || '<p class="muted small">沒有匯入報告</p>') + '</div>';
+    this.renderLogs();
+  },
+  renderLogs() {
+    const q = $('lgQ').value.trim().toLowerCase();
+    const list = this.cache.logs.filter(l => !q || (l.actor + ' ' + l.code + ' ' + l.action + ' ' + l.note).toLowerCase().includes(q)).slice(0, 1000);
+    $('lgTbl').innerHTML = '<table class="t"><thead><tr><th>時間</th><th>操作人</th><th>身分</th><th>動作</th><th>位置</th><th>代碼</th><th class="num">舊數量</th><th class="num">新數量</th><th>算式</th><th>備註</th></tr></thead><tbody>' +
+      list.map(l => '<tr><td class="small">' + esc(l.time) + '</td><td>' + esc(l.actor) + '</td><td class="small">' + esc(l.role) + '</td><td>' + esc(l.action) + '</td><td class="small">' + esc(l.locId) + '</td><td class="mono">' + esc(l.code) + '</td><td class="num">' + esc(l.oldQty) + '</td><td class="num">' + esc(l.newQty) + '</td><td class="small">' + esc(l.newExpr) + '</td><td class="small wrap">' + esc(l.note) + '</td></tr>').join('') + '</tbody></table>';
+  },
+
+  // ----- 盤點批次（R05 至 R14）-----
+  async tab_batches() {
+    await this.loadBatches();
+    let h = '<div class="card"><h2 class="sec">建立新的盤點</h2><p class="small muted">上傳當次的盤點本 Excel（例如 1150730盤點本_4.xlsx）。系統讀取「原始品項勿動」分頁，並自動帶入上一次的位置、單位提醒、預設為零與盒號設定。</p>' +
+      '<div class="grid2"><label class="field"><span>盤點名稱</span><input id="nbName" placeholder="例如 2026年12月總盤"></label><label class="field"><span>類型</span><select id="nbType"><option>總盤</option><option>季盤</option></select></label></div>' +
+      '<button class="btn pri" onclick="Admin.newBatch()">選擇盤點本 Excel</button></div>';
+    h += '<div class="card" style="margin-top:16px"><h2 class="sec">所有盤點</h2><table class="t"><thead><tr><th>名稱</th><th>類型</th><th>狀態</th><th class="num">品項</th><th class="num">盤點紀錄</th><th>盤點本檔名</th><th>建立</th><th></th></tr></thead><tbody>' +
+      (this.batches.map(b => '<tr><td><b>' + esc(b.name) + '</b></td><td>' + esc(b.type) + '</td><td><span class="tag ' + (b.status === '盤點中' ? 'ok' : '') + '">' + esc(b.status) + '</span></td><td class="num">' + b.itemCount + '</td><td class="num">' + b.records + '</td><td class="small">' + esc(b.sourceFile) + '</td><td class="small">' + esc(b.createdAt) + '<br>' + esc(b.createdBy) + '</td><td>' +
+        (b.status !== '盤點中' ? '<button class="btn sm pri" onclick="Admin.setStatus(\'' + b.id + '\',\'盤點中\')">' + (b.status === '已結束' ? '重新開放' : '開始盤點') + '</button> ' : '<button class="btn sm warn" onclick="Admin.setStatus(\'' + b.id + '\',\'已結束\')">結束盤點</button> ') +
+        '<button class="btn sm" onclick="Admin.rename(\'' + b.id + '\')">改名</button></td></tr>').join('') || '<tr><td colspan="8" class="muted">還沒有盤點</td></tr>') + '</tbody></table>' +
+      '<p class="small muted">同一時間只能有一個「盤點中」。結束後同仁不能再填寫，管理者仍可在「彙整」修改，並留下修改紀錄。</p></div>';
+    $('aBody').innerHTML = h;
+  },
+  async newBatch() {
+    const name = $('nbName').value.trim(), type = $('nbType').value;
+    if (!name) return toast('請先填寫盤點名稱', true);
+    const f = await pickFile('.xlsx'); if (!f) return;
+    let p; try { toast('讀取中…'); p = await parseInventoryXlsx(f); } catch (e) { return alertBox('無法讀取盤點本', e.message); }
+    const colName = k => p.col[k] ? '第 ' + p.col[k] + ' 欄' : '找不到';
+    const ok = await dialog({
+      title: '確認匯入', wide: true,
+      html: '<p>工作表「' + esc(p.sheet) + '」，標題在第 ' + p.headRow + ' 列，共讀到 <b>' + p.items.length + '</b> 個品項' + (p.skipped.length ? '，略過沒有代碼的列 ' + p.skipped.length + ' 列' : '') + '。</p>' +
+        '<p class="small">藥品代碼：' + colName('code') + '　商品名：' + colName('name') + '　學名：' + colName('generic') + '　單位：' + colName('unit') + '</p>' +
+        '<div class="tbl-wrap" style="max-height:260px"><table class="t"><thead><tr><th>代碼</th><th>商品名</th><th>學名</th><th>單位</th></tr></thead><tbody>' + p.items.slice(0, 8).map(i => '<tr><td class="mono">' + esc(i.code) + '</td><td>' + esc(i.name) + '</td><td>' + esc(i.generic) + '</td><td>' + esc(i.unit) + '</td></tr>').join('') + '</tbody></table></div><p class="small muted">只顯示前 8 項</p>',
+      buttons: [{ label: '取消', value: false }, { label: '確認匯入', cls: 'pri', value: true }]
+    });
+    if (!ok) return;
+    let r;
+    try { r = await api('createBatch', { name, type, sourceFile: f.name, items: p.items, skippedNoCode: p.skipped.length, skippedRows: p.skipped }, this.token); } catch (e) { return toast(e.message, true); }
+    if (!r.ok) return alertBox('無法匯入', r.error);
+    this.batchId = r.batchId; this.cache = {};
+    const rp = r.report;
+    await alertBox('匯入完成', '共 ' + rp.count + ' 項。' + (rp.prevBatch ? '\n已承接「' + rp.prevBatch + '」的設定：' + rp.inherited + ' 項。\n新品項 ' + rp.newCodes.length + ' 項（已用顏色標示，請到「品項設定」確認）。\n上次有、本次沒有：' + rp.dropped.length + ' 項。' : '\n這是第一次匯入，請到「品項設定」設定各品項出現的位置。') + '\n\n確認設定後，回到這裡按「開始盤點」。');
+    this.go('batches');
+  },
+  async setStatus(id, status) {
+    const b = this.batches.find(x => x.id === id);
+    const msg = status === '盤點中' ? '開始後同仁就能看到並填寫「' + b.name + '」。' : '結束後同仁不能再填寫「' + b.name + '」，管理者仍可修改。';
+    if (!(await confirmBox(status === '盤點中' ? '開始盤點' : '結束盤點', msg, '確定'))) return;
+    await this.call('updateBatch', { batchId: id, status });
+    toast('已更新'); this.go('batches');
+  },
+  async rename(id) {
+    const b = this.batches.find(x => x.id === id);
+    const v = await dialog({ title: '修改名稱', html: '<label class="field"><span>名稱</span><input id="rnN" value="' + esc(b.name) + '"></label>', buttons: [{ label: '取消', value: null }, { label: '儲存', cls: 'pri', value: bg => bg.querySelector('#rnN').value.trim() }] });
+    if (!v) return;
+    await this.call('updateBatch', { batchId: id, name: v }); this.go('batches');
+  },
+
+  // ----- 匯出（R35）-----
+  async exportBook() {
+    const d = await this.call('exportData', { batchId: this.batchId });
+    const col = d.pharmacyCode + '盤點';
+    const warn = [];
+    if (d.uncounted.length) warn.push('尚未盤點 ' + d.uncounted.length + ' 項：這些格子會保留盤點本原本的內容（通常是 0）。');
+    if (d.pending.length) warn.push('TOSHO 待人工確認 ' + d.pending.reduce((s, p) => s + p.pending, 0) + ' 盒：沒有計入總量。');
+    if (d.manual.length) warn.push('同仁手動新增 ' + d.manual.length + ' 項：盤點本格式不能更改，無法加入，請另外下載盤點明細處理：\n' + d.manual.map(m => '．' + m.code + ' ' + m.name + '（' + m.unit + '）：' + (m.total == null ? '未盤' : m.total)).join('\n'));
+    const go = await dialog({ title: '匯出全品項盤點本', html: '<p>請選擇本次的盤點本 Excel' + (d.sourceFile ? '（匯入時的檔名：' + esc(d.sourceFile) + '）' : '') + '。系統只會把總量填入「全品項盤點本」分頁的「' + esc(col) + '」欄，其他分頁、欄位、順序與公式都不會改動。</p>' + (warn.length ? '<div class="rep" style="white-space:pre-line">' + esc(warn.join('\n\n')) + '</div>' : ''), buttons: [{ label: '取消', value: false }, { label: '選擇盤點本並匯出', cls: 'pri', value: true }], wide: true });
+    if (!go) return;
+    const f = await pickFile('.xlsx'); if (!f) return;
+    try {
+      toast('處理中…');
+      await loadExcelJS();
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(await readFile(f));
+      const ws = wb.worksheets.find(w => norm(w.name) === '全品項盤點本');
+      if (!ws) throw new Error('這份檔案沒有「全品項盤點本」分頁');
+      let headRow = 0, cCode = 0, cQty = 0;
+      for (let r = 1; r <= Math.min(5, ws.rowCount) && !cQty; r++) {
+        ws.getRow(r).eachCell((c, i) => { const h = norm(cellText(c)); if (HEAD.code.includes(h)) cCode = i; if (h === col) cQty = i; });
+        if (cQty) headRow = r;
+      }
+      if (!cQty || !cCode) throw new Error('「全品項盤點本」第一列找不到「藥品代碼」或「' + col + '」欄');
+      const seen = {}, notInBatch = [];
+      let filled = 0;
+      for (let r = headRow + 1; r <= ws.rowCount; r++) {
+        const row = ws.getRow(r); const code = cellText(row.getCell(cCode));
+        if (!code) continue;
+        seen[code] = 1;
+        if (!(code in d.totals)) { notInBatch.push(code); continue; }
+        const t = d.totals[code];
+        if (t === null || t === undefined) continue;
+        row.getCell(cQty).value = t; filled++;
+      }
+      const missing = d.codes.filter(c => !seen[c]);
+      if (missing.length > d.codes.length / 2) throw new Error('這份盤點本和系統中的品項差異太大（有 ' + missing.length + ' 項對不到），請確認選對檔案。');
+      wb.calcProperties.fullCalcOnLoad = true;
+      const base = f.name.replace(/\.xlsx$/i, '');
+      await downloadWorkbook(wb, base + '_' + col + '_系統匯出.xlsx');
+      alertBox('匯出完成', '已填入 ' + filled + ' 項到「' + col + '」欄。' + (notInBatch.length ? '\n盤點本中有 ' + notInBatch.length + ' 項不在系統裡，維持原本內容：' + notInBatch.slice(0, 20).join('、') + (notInBatch.length > 20 ? '…' : '') : '') + (missing.length ? '\n系統中有 ' + missing.length + ' 項在盤點本找不到：' + missing.slice(0, 20).join('、') : ''));
+    } catch (e) { alertBox('匯出失敗', e.message); }
+  },
+  async exportDetail() {
+    const s = await this.call('summary', { batchId: this.batchId });
+    const lg = await this.call('logs', { batchId: this.batchId });
+    await loadExcelJS();
+    const wb = new ExcelJS.Workbook();
+    const L = s.locations;
+    const ws = wb.addWorksheet('彙整');
+    ws.addRow(['藥品代碼', '商品名', '學名', '單位'].concat(L.map(l => l.name), ['總量', '狀態', '填寫人', '新增者']));
+    s.items.forEach(it => ws.addRow([it.code, it.name, it.generic, it.unit].concat(L.map(l => it.per[l.id] != null ? it.per[l.id] : null), [it.total, [it.total === null ? '未盤' : '', it.zero ? '預設為零' : '', it.manual ? '手動新增' : '', it.pending ? '待確認' + it.pending : ''].filter(Boolean).join('、'), it.writers.join('、'), it.addedBy || ''])));
+    ws.getRow(1).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }];
+    const w2 = wb.addWorksheet('修改紀錄');
+    w2.addRow(['時間', '操作人', '身分', '動作', '位置', '藥品代碼', '舊數量', '新數量', '舊算式', '新算式', '備註']);
+    lg.logs.forEach(l => w2.addRow([l.time, l.actor, l.role, l.action, l.locId, l.code, l.oldQty, l.newQty, l.oldExpr, l.newExpr, l.note]));
+    w2.getRow(1).font = { bold: true };
+    await downloadWorkbook(wb, '盤點明細_' + s.batch.name + '.xlsx');
+  },
+
+  // ----- 設定 -----
+  async tab_settings() {
+    const [set, loc, ad, st] = await Promise.all([this.call('getSettings'), this.call('listLocations'), this.call('listAdmins'), this.call('staffList')]);
+    this.locEdit = loc.locations.map(l => Object.assign({}, l));
+    let h = '<div class="grid2"><div class="card"><h2 class="sec">基本設定</h2><label class="field"><span>本藥局代碼（匯出時填入「代碼＋盤點」欄，例如 NP盤點）</span><input id="stCode" value="' + esc(set.pharmacyCode) + '"></label>' +
+      '<label class="field"><span>TOSHO 機號（以逗號分隔）</span><input id="stMc" value="' + esc(set.toshoMachines.join(',')) + '"></label><button class="btn pri" onclick="Admin.saveSettings()">儲存</button></div>' +
+      '<div class="card"><h2 class="sec">修改我的密碼</h2><label class="field"><span>目前密碼</span><input type="password" id="pwOld"></label><label class="field"><span>新密碼（至少 8 個字元）</span><input type="password" id="pwNew"></label><button class="btn pri" onclick="Admin.changePw()">修改密碼</button></div></div>';
+    h += '<div class="card" style="margin-top:16px"><h2 class="sec">盤點位置</h2><p class="small muted">名稱與順序可以修改。已有盤點紀錄的位置不能刪除，請改為停用。TOSHO 類型的位置只會列出有盒號的品項，並接收數量檔匯入。</p><div id="locEd"></div>' +
+      '<p><button class="btn sm" onclick="Admin.locEdit.push({id:\'\',name:\'\',type:\'\',active:true});Admin.renderLocEd()">＋ 新增位置</button> <button class="btn pri" onclick="Admin.saveLocs()">儲存位置</button></p></div>';
+    h += '<div class="grid2" style="margin-top:16px"><div class="card"><h2 class="sec">管理者帳號</h2><table class="t"><tbody>' + ad.admins.map(a => '<tr><td>' + esc(a.account) + '</td><td>' + esc(a.name) + '</td><td class="small muted">' + esc(a.lastLogin) + '</td><td><button class="btn sm" onclick="Admin.editAdmin(\'' + esc(a.account) + '\',\'' + esc(a.name) + '\')">修改</button> ' + (a.account !== this.me.account ? '<button class="btn sm warn" onclick="Admin.delAdmin(\'' + esc(a.account) + '\')">刪除</button>' : '') + '</td></tr>').join('') + '</tbody></table><p><button class="btn sm" onclick="Admin.editAdmin(\'\',\'\')">＋ 新增管理者</button></p></div>' +
+      '<div class="card"><h2 class="sec">登入過的同仁</h2><div style="max-height:300px;overflow:auto"><table class="t"><thead><tr><th>員代</th><th>姓名</th><th>最後登入</th></tr></thead><tbody>' + st.staff.map(s => '<tr><td class="mono">' + esc(s.empId) + '</td><td>' + esc(s.name) + '</td><td class="small">' + esc(s.lastLogin) + '</td></tr>').join('') + '</tbody></table></div></div></div>';
+    $('aBody').innerHTML = h;
+    this.renderLocEd();
+  },
+  renderLocEd() {
+    $('locEd').innerHTML = '<table class="t"><thead><tr><th>順序</th><th>名稱</th><th class="c">TOSHO 類型</th><th class="c">啟用</th><th></th></tr></thead><tbody>' + this.locEdit.map((l, i) =>
+      '<tr><td><button class="btn sm" onclick="Admin.mvLoc(' + i + ',-1)">↑</button> <button class="btn sm" onclick="Admin.mvLoc(' + i + ',1)">↓</button></td><td><input value="' + esc(l.name) + '" oninput="Admin.locEdit[' + i + '].name=this.value" style="padding:6px;border:1px solid var(--c-rule);border-radius:6px;width:100%"></td>' +
+      '<td class="c"><input type="checkbox"' + (l.type === 'tosho' ? ' checked' : '') + ' onchange="Admin.locEdit[' + i + '].type=this.checked?\'tosho\':\'\'"></td><td class="c"><input type="checkbox"' + (l.active ? ' checked' : '') + ' onchange="Admin.locEdit[' + i + '].active=this.checked"></td>' +
+      '<td><button class="btn sm warn" onclick="Admin.locEdit.splice(' + i + ',1);Admin.renderLocEd()">刪除</button></td></tr>').join('') + '</tbody></table>';
+  },
+  mvLoc(i, d) { const j = i + d; if (j < 0 || j >= this.locEdit.length) return; const a = this.locEdit; [a[i], a[j]] = [a[j], a[i]]; this.renderLocEd(); },
+  async saveLocs() { await this.call('saveLocations', { locations: this.locEdit }); toast('位置已儲存'); this.go('settings'); },
+  async saveSettings() { await this.call('saveSettings', { pharmacyCode: $('stCode').value, toshoMachines: $('stMc').value }); toast('已儲存'); },
+  async changePw() { await this.call('changePassword', { oldPassword: $('pwOld').value, newPassword: $('pwNew').value }); toast('密碼已修改'); $('pwOld').value = $('pwNew').value = ''; },
+  async editAdmin(account, name) {
+    const v = await dialog({ title: account ? '修改管理者' : '新增管理者', html: '<label class="field"><span>帳號</span><input id="eaA" value="' + esc(account) + '"' + (account ? ' readonly' : '') + '></label><label class="field"><span>姓名</span><input id="eaN" value="' + esc(name) + '"></label><label class="field"><span>' + (account ? '重設密碼（不改請留空白）' : '密碼（至少 8 個字元）') + '</span><input id="eaP" type="password"></label>', buttons: [{ label: '取消', value: null }, { label: '儲存', cls: 'pri', value: bg => ({ account: bg.querySelector('#eaA').value.trim(), name: bg.querySelector('#eaN').value.trim(), password: bg.querySelector('#eaP').value }) }] });
+    if (!v) return;
+    await this.call('saveAdmin', v); toast('已儲存'); this.go('settings');
+  },
+  async delAdmin(account) {
+    if (!(await confirmBox('刪除管理者', '確定刪除帳號 ' + account + '？', '刪除'))) return;
+    await this.call('removeAdmin', { account }); this.go('settings');
+  }
+};
+
+// ===== 路由 =====
+function route() {
+  if (location.hash === '#admin') Admin.start();
+  else Staff.start();
+}
+window.addEventListener('hashchange', route);
+window.addEventListener('unhandledrejection', e => e.preventDefault());   // 錯誤訊息已用提示框顯示
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Staff.loc && !$('count').classList.contains('hidden')) Staff.load(false); });
+if (DEMO) {
+  const tag = document.createElement('div');
+  tag.textContent = '展示模式：資料不會保存，重新整理就會還原';
+  tag.style.cssText = 'position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:60;background:#6b4300;color:#fff;font-size:11px;padding:1px 8px;border-radius:0 0 6px 6px;opacity:.9;pointer-events:none;white-space:nowrap';
+  document.body.appendChild(tag);
+  const s = document.createElement('script'); s.src = 'demo-backend.js';
+  s.onload = route; s.onerror = () => { document.body.innerHTML = '<div class="wrap"><div class="card">展示模式需要和 index.html 放在同一個資料夾的 demo-backend.js。正式使用時請在程式碼的 CONFIG.API_URL 填入後台網址。</div></div>'; };
+  document.head.appendChild(s);
+} else route();
+</script>
+</body>
+</html>
