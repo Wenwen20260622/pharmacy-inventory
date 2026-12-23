@@ -189,6 +189,9 @@ body.deduct .worktabs button.on { color: #9a3412; }
   #admin .t th, #admin .t td { white-space: nowrap; }
 }
 
+.merow { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.merow p { margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.merow span { display: flex; gap: 6px; flex: none; }
 /* ===== 切帳時間點（2026-12-23）===== */
 .cutin { width: 76px; padding: 6px 8px; border: 1px solid var(--c-rule); border-radius: 8px; min-height: 36px; font-variant-numeric: tabular-nums; }
 .cutin.wide { width: 150px; }
@@ -280,11 +283,10 @@ body.deduct .worktabs button.on { color: #9a3412; }
   <div id="homeSync" class="syncbar hidden"></div>
   <div id="homeDed" class="dedbar hidden"></div>
   <div class="wrap">
-    <p id="homeMe" class="muted small" style="margin:0 0 10px"></p>
+    <div class="merow"><p id="homeMe" class="muted small"></p><span><button class="btn sm" onclick="Staff.home()">重新整理</button><button class="btn sm" onclick="Guide.open('staff')">使用說明</button></span></div>
     <p id="homeMineBtn" class="hidden" style="margin:0 0 10px"><button class="btn" style="width:100%" onclick="Staff.openMine()">我的扣帳紀錄（可修改、刪除）</button></p>
     <div id="homeNone" class="card hidden">目前沒有進行中的盤點。請等管理者開始盤點後再重新整理。</div>
     <div id="homeLocs" class="locs"></div>
-    <p style="text-align:center"><button class="btn sm" onclick="Staff.home()">重新整理</button>　<button class="btn sm" onclick="Guide.open('staff')">使用說明</button></p>
   </div>
 </section>
 
@@ -332,7 +334,7 @@ body.deduct .worktabs button.on { color: #9a3412; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v2.6｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v2.7｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
