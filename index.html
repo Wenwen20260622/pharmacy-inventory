@@ -154,6 +154,22 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 .rep ul { margin: 6px 0; padding-left: 20px; max-height: 200px; overflow: auto; }
 .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: .8rem; color: var(--c-ink-2); margin-bottom: 8px; }
 .loginbox { max-width: 400px; margin: 8vh auto 0; }
+.workpick { display: grid; gap: 14px; }
+.workpick button { text-align: left; border: 2px solid var(--c-rule); background: #fff; border-radius: 16px; padding: 18px; box-shadow: var(--shadow); }
+.workpick button b { display: block; font-size: 1.3rem; margin-bottom: 4px; }
+.workpick button.deduct b { color: #9a3412; }
+.worktabs { display: flex; background: rgba(255,255,255,.15); border-radius: 10px; padding: 3px; flex-shrink: 0; }
+.worktabs button { white-space: nowrap; }
+#cntProg { white-space: nowrap; flex-shrink: 0; }
+.worktabs button { border: 0; background: transparent; color: #fff; border-radius: 8px; padding: 4px 12px; min-height: 32px; }
+.worktabs button.on { background: #fff; color: var(--c-pri); font-weight: 700; }
+body.deduct .top { background: #9a3412; }
+body.deduct .worktabs button.on { color: #9a3412; }
+.dedbar { background: #fff1e6; color: #9a3412; font-size: .875rem; padding: 6px 16px; border-bottom: 1px solid #f5d0b5; }
+.dedlist { margin-top: 6px; font-size: .8rem; }
+.dedlist div { display: flex; justify-content: space-between; gap: 6px; padding: 3px 0; border-top: 1px dashed var(--c-rule); }
+.mrow { background: #fff; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; box-shadow: var(--shadow); }
+.mrow .top2 { display: flex; justify-content: space-between; gap: 8px; }
 .login-wrap { display: flex; gap: 24px; justify-content: center; align-items: flex-start; }
 .login-wrap .loginbox { margin: 8vh 0 0; flex: 1; }
 #qrBox { display: none; margin-top: 8vh; text-align: center; width: 230px; }
@@ -181,12 +197,33 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
   </div>
 </section>
 
+<!-- ===== 同仁：選擇工作（盤點／扣帳）===== -->
+<section id="sWork" class="hidden">
+  <header class="top"><h1>請選擇要做的事</h1><button class="btn" onclick="Staff.logout()">登出</button></header>
+  <div class="wrap">
+    <p id="workMe" class="muted small" style="margin:0 0 10px"></p>
+    <div class="workpick">
+      <button onclick="Staff.setWork('count')"><b>盤點</b><span class="muted">清點各位置的藥品數量</span></button>
+      <button class="deduct" onclick="Staff.setWork('deduct')"><b>扣帳</b><span class="muted">盤完之後、切帳之前拿走的藥，從盤點量中扣除</span></button>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 同仁：我的扣帳紀錄 ===== -->
+<section id="sMine" class="hidden">
+  <header class="top"><button class="btn" onclick="Staff.home()">返回</button><h1>我的扣帳紀錄</h1></header>
+  <div id="mineSync" class="syncbar hidden"></div>
+  <div class="wrap"><div id="mineList"></div></div>
+</section>
+
 <!-- ===== 同仁：選位置 ===== -->
 <section id="sHome" class="hidden">
-  <header class="top"><h1 id="homeTitle">藥局盤點系統</h1><button class="btn" onclick="Staff.logout()">登出</button></header>
+  <header class="top"><h1 id="homeTitle">藥局盤點系統</h1><div class="worktabs" id="homeTabs"></div><button class="btn" onclick="Staff.logout()">登出</button></header>
   <div id="homeSync" class="syncbar hidden"></div>
+  <div id="homeDed" class="dedbar hidden"></div>
   <div class="wrap">
     <p id="homeMe" class="muted small" style="margin:0 0 10px"></p>
+    <p id="homeMineBtn" class="hidden" style="margin:0 0 10px"><button class="btn" style="width:100%" onclick="Staff.openMine()">我的扣帳紀錄（可修改、刪除）</button></p>
     <div id="homeNone" class="card hidden">目前沒有進行中的盤點。請等管理者開始盤點後再重新整理。</div>
     <div id="homeLocs" class="locs"></div>
     <p style="text-align:center"><button class="btn sm" onclick="Staff.home()">重新整理</button></p>
@@ -195,8 +232,9 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 
 <!-- ===== 同仁：盤點畫面（上：搜尋，中：清單，下：填寫）===== -->
 <section id="count" class="hidden">
-  <header class="top"><button class="btn" onclick="Staff.back()">返回</button><h1 id="cntTitle"></h1><span id="cntProg" class="small"></span></header>
+  <header class="top"><button class="btn" onclick="Staff.back()">返回</button><h1 id="cntTitle"></h1><div class="worktabs" id="cntTabs"></div><span id="cntProg" class="small"></span></header>
   <div id="cntSync" class="syncbar hidden"></div>
+  <div id="cntDed" class="dedbar hidden"></div>
   <div class="cnt-search">
     <input id="q" type="search" placeholder="搜尋藥名、代碼或盒號" oninput="Staff.render()" autocomplete="off">
     <div class="chips" id="chips"></div>
@@ -233,7 +271,7 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v2.1｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v2.2｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
@@ -316,7 +354,8 @@ const confirmBox = (title, msg, okLabel = '確認', cancel = '取消') => dialog
 const alertBox = (title, msg) => dialog({ title, msg });
 
 function show(id) {
-  ['sLogin', 'sHome', 'count', 'aLogin', 'admin'].forEach(s => $(s).classList.toggle('hidden', s !== id));
+  ['sLogin', 'sWork', 'sHome', 'sMine', 'count', 'aLogin', 'admin'].forEach(s => $(s).classList.toggle('hidden', s !== id));
+  document.body.classList.toggle('deduct', Staff.work === 'deduct' && ['sHome', 'sMine', 'count'].includes(id));
   $('footer').classList.toggle('hidden', id === 'count');
 }
 
@@ -346,6 +385,7 @@ function calcEval(expr) {
 // ===================================================================
 const Staff = {
   token: null, me: null, batch: null, locs: [], loc: null, items: [], filter: 'all', sort: 'seq',
+  work: store.get('work', 'count'),   // 盤點 count／扣帳 deduct
   sel: null, selBox: null, mode: store.get('mode', 'direct'), expr: '', calcResult: null, fillExpr: '', timer: null,
 
   async start() {
@@ -371,7 +411,7 @@ const Staff = {
       store.set('lastEmp', { empId: r.me.empId, name: r.me.name });
       this.token = r.token; this.me = r.me;
       Sync.start();
-      this.home();
+      this.pickWork();
     } catch (e) { toast(e.message, true); }
   },
 
@@ -380,9 +420,28 @@ const Staff = {
     store.del('staff'); this.token = null; show('sLogin'); renderLoginQR();
   },
 
+  pickWork() {
+    $('workMe').textContent = this.me ? '填寫人：' + this.me.empId + ' ' + this.me.name : '';
+    show('sWork');
+  },
+  setWork(w) {
+    this.work = w; store.set('work', w);
+    if (this.loc && !$('count').classList.contains('hidden')) { show('count'); this.sel = null; this.filter = 'all'; this.render(); this.renderPad(); this.paintTabs(); return; }
+    this.home();
+  },
+  paintTabs() {
+    const t = '<button class="' + (this.work === 'count' ? 'on' : '') + '" onclick="Staff.setWork(\'count\')">盤點</button><button class="' + (this.work === 'deduct' ? 'on' : '') + '" onclick="Staff.setWork(\'deduct\')">扣帳</button>';
+    $('homeTabs').innerHTML = t; $('cntTabs').innerHTML = t;
+    const closed = this.work === 'deduct' && this.batch && this.batch.deductOpen === false;
+    const msg = this.work !== 'deduct' ? '' : closed ? '管理者已關閉扣帳，目前不能新增或修改扣帳' : '扣帳模式：填的是盤完之後拿走的數量，會從盤點量中扣除';
+    ['homeDed', 'cntDed'].forEach(id => { $(id).textContent = msg; $(id).classList.toggle('hidden', !msg); });
+    $('homeMineBtn').classList.toggle('hidden', this.work !== 'deduct');
+  },
   async home() {
     show('sHome');
+    this.loc = null;
     clearInterval(this.timer);
+    this.paintTabs();
     $('homeMe').textContent = this.me ? '填寫人：' + this.me.empId + ' ' + this.me.name : '';
     Sync.paint();
     try {
@@ -397,9 +456,11 @@ const Staff = {
       toast('目前離線，顯示上次的資料', true);
     }
     $('homeTitle').textContent = this.batch ? this.batch.name : '藥局盤點系統';
+    this.paintTabs();
     $('homeNone').classList.toggle('hidden', !!this.batch);
     $('homeLocs').innerHTML = (this.batch ? this.locs : []).map(l => {
       const pct = l.total ? Math.round(l.done / l.total * 100) : 0;
+      if (this.work === 'deduct') return '<button class="loc" onclick="Staff.open(\'' + esc(l.id) + '\')"><div style="flex:1"><div class="nm">' + esc(l.name) + '</div><div class="small muted">已盤 ' + l.done + ' 項</div></div><div class="num">扣帳 ›</div></button>';
       return '<button class="loc" onclick="Staff.open(\'' + esc(l.id) + '\')"><div style="flex:1"><div class="nm">' + esc(l.name) +
         (l.pending ? ' <span class="tag pend">待確認 ' + l.pending + '</span>' : '') + '</div><div class="bar"><i style="width:' + pct + '%"></i></div></div>' +
         '<div class="num">' + l.done + ' / ' + l.total + '</div></button>';
@@ -416,7 +477,7 @@ const Staff = {
     this.loc = l; this.sel = null; this.selBox = null; this.items = [];
     $('q').value = ''; this.filter = 'all'; this.cat = '';
     this.sort = (l && l.type === 'tosho') ? 'box' : 'seq';
-    show('count');
+    show('count'); this.paintTabs();
     $('cntTitle').textContent = l ? l.name : '';
     $('list').innerHTML = '<p class="muted" style="text-align:center;padding:30px">載入中…</p>';
     this.renderPad();
@@ -435,6 +496,7 @@ const Staff = {
       if (!r.ok) return this.handleErr(r);
       if (!this.loc || this.loc.id !== locId) return;
       this.items = r.items;
+      if (this.batch && r.batch) { this.batch.deductOpen = r.batch.deductOpen; this.paintTabs(); }
       store.set('loc', { id: locId, items: r.items, time: r.time });
     } catch (e) {
       const c = store.get('loc');
@@ -456,11 +518,12 @@ const Staff = {
     if (!this.loc) return;
     const isT = this.loc.type === 'tosho';
     const hasBox = this.items.some(i => i.boxes);
-    const chips = [['all', '全部'], ['todo', '未盤'], ['done', '已盤'], ['mine', '我填的']];
-    if (isT) chips.push(['pend', '待確認']);
+    const D = this.work === 'deduct';
+    const chips = D ? [['all', '全部'], ['done', '已盤'], ['dmine', '我扣的']] : [['all', '全部'], ['todo', '未盤'], ['done', '已盤'], ['mine', '我填的']];
+    if (isT && !D) chips.push(['pend', '待確認']);
     let html = chips.map(c => '<button class="chip' + (this.filter === c[0] ? ' on' : '') + '" onclick="Staff.setFilter(\'' + c[0] + '\')">' + c[1] + '</button>').join('');
     if (hasBox) html += '<button class="chip" onclick="Staff.toggleSort()">排序：' + (this.sort === 'box' ? '盒號' : '盤點本順序') + '</button>';
-    html += '<button class="chip" onclick="Staff.addItem()">＋ 清單外品項</button>';
+    if (!D) html += '<button class="chip" onclick="Staff.addItem()">＋ 清單外品項</button>';
     $('chips').innerHTML = html;
     // 藥品分類（依代碼第一個字母）：只列出這個位置有的分類
     const cnt = {}; this.items.forEach(it => { const c = catOf(it.code); cnt[c] = (cnt[c] || 0) + 1; });
@@ -478,6 +541,7 @@ const Staff = {
       if (this.filter === 'todo') return !this.counted(it) && !it.zero;
       if (this.filter === 'done') return this.counted(it);
       if (this.filter === 'mine') return !!this.mine(it);
+      if (this.filter === 'dmine') return (it.deds || []).some(d => d.empId === this.me.empId);
       if (this.filter === 'pend') return it.recs.some(r => r.qty === '');
       return true;
     });
@@ -487,11 +551,11 @@ const Staff = {
     }
     const done = this.items.filter(it => this.counted(it)).length;
     const tot = this.items.filter(it => !it.zero || it.recs.length).length;
-    $('cntProg').textContent = (this.inflight ? '傳送中… ' : '') + done + ' / ' + tot;
+    $('cntProg').textContent = (this.inflight ? '傳送中… ' : '') + (this.work === 'deduct' ? '' : done + ' / ' + tot);
 
     const MAX = 300;
     const shown = list.slice(0, MAX);
-    $('list').innerHTML = shown.map(it => this.rowHtml(it, isT)).join('') +
+    $('list').innerHTML = shown.map(it => this.work === 'deduct' ? this.dedRowHtml(it) : this.rowHtml(it, isT)).join('') +
       (list.length > MAX ? '<p class="muted small" style="text-align:center">還有 ' + (list.length - MAX) + ' 項，請用搜尋縮小範圍</p>' : '') +
       (!list.length ? '<p class="muted" style="text-align:center;padding:30px">沒有符合的品項</p>' : '');
   },
@@ -522,6 +586,95 @@ const Staff = {
       '</div><div class="side">' + side + '</div></div>';
   },
 
+  // ===== 扣帳 =====
+  dedSum(it) { return (it.deds || []).reduce((s, d) => s + Number(d.qty), 0); },
+  dedRowHtml(it) {
+    const sel = this.sel === it.code ? ' sel' : '';
+    const cnt = this.counted(it), t = this.total(it), ds = this.dedSum(it);
+    const mineN = (it.deds || []).filter(d => d.empId === this.me.empId).length;
+    const side = '<div class="small muted">盤點</div><div class="q' + (cnt ? '' : ' none') + '">' + (cnt ? t : '未盤') + '</div>' +
+      (ds ? '<div class="oth" style="color:#9a3412">已扣 ' + ds + (mineN ? '（我 ' + mineN + ' 筆）' : '') + '</div>' : '');
+    const tags = (it.unitAlert ? '<span class="tag alert">注意單位</span>' : '') + (it.boxes ? '<span class="tag">盒 ' + esc(it.boxes.split(',').join('、')) + '</span>' : '');
+    return '<div class="row' + sel + (it.unitAlert ? ' ua' : '') + '" onclick="Staff.select(\'' + esc(it.code) + '\')"><div class="main">' +
+      '<div class="l1"><span class="code mono">' + esc(it.code) + '</span><span class="unitbig' + (it.unitAlert ? ' alert' : '') + '">' + esc(it.unit) + '</span>' + tags + '</div>' +
+      '<div class="nm">' + esc(it.name) + '</div>' + (it.generic && it.generic !== it.name ? '<div class="gn">' + esc(it.generic) + '</div>' : '') +
+      '</div><div class="side">' + side + '</div></div>';
+  },
+  renderDedPad(it) {
+    const closed = this.batch && this.batch.deductOpen === false;
+    let html = '<div class="cur"><span class="unitbig' + (it.unitAlert ? ' alert' : '') + '">' + esc(it.unit) + '</span><span class="t">' + esc(it.code) + '　' + esc(it.name) + '</span>' +
+      '<button class="linkbtn" onclick="Staff.select(null)">取消</button></div>';
+    if (closed) return html + '<div class="hint">管理者已關閉扣帳</div>';
+    html += '<input id="dedNote" placeholder="備註（選填，例如領藥號）" value="' + esc(this.dedNote || '') + '" oninput="Staff.dedNote=this.value" style="width:100%;padding:8px 10px;border:1px solid var(--c-rule);border-radius:8px;margin-bottom:6px">';
+    html += '<div class="modes"><button class="' + (this.mode === 'direct' ? 'on' : '') + '" onclick="Staff.setMode(\'direct\')">直接輸入</button><button class="' + (this.mode === 'calc' ? 'on' : '') + '" onclick="Staff.setMode(\'calc\')">計算機</button></div>';
+    if (this.mode === 'direct') {
+      html += '<div class="direct"><input id="qty" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="拿走的數量" onkeydown="if(event.key===\'Enter\')Staff.submit()">' +
+        '<button class="btn pri" style="background:#9a3412;border-color:#9a3412" onclick="Staff.submit()">扣帳</button></div>';
+    } else {
+      const keys = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', '(', ')', '+', 'C', '⌫', '=', '填入'];
+      html += '<div class="calc-disp"><div class="e" id="ce">' + esc(this.expr) + '</div><div class="r" id="cr">' + (this.calcResult == null ? '' : '＝ ' + this.calcResult) + '</div></div><div class="keys">' +
+        keys.map(k => '<button class="' + ('÷×−+()'.includes(k) ? 'op' : k === '填入' ? 'fill' : '') + '" onclick="Staff.key(\'' + k + '\')">' + k + '</button>').join('') + '</div>';
+    }
+    const mine = (it.deds || []).filter(d => d.empId === this.me.empId);
+    html += '<div class="sub"><span>' + (mine.length ? '我在這裡扣過：' + mine.map(d => esc(d.qty)).join('、') : '每次拿藥記一筆，會自動加總') + '</span>' + (mine.length ? '<button class="linkbtn" onclick="Staff.openMine()">修改或刪除</button>' : '') + '</div>';
+    return html;
+  },
+  async submitDeduct(qty, it) {
+    if (this.batch && this.batch.deductOpen === false) return toast('管理者已關閉扣帳', true);
+    if (Number(qty) <= 0) return toast('扣帳數量必須大於 0', true);
+    if (!this.counted(it) && !(await confirmBox('這個位置還沒盤到這個藥', it.code + ' ' + it.name + '\n\n此位置還沒有盤點紀錄。還沒盤之前拿走的量，之後盤點本來就不會數到，通常不用扣帳。\n\n仍要扣帳 ' + qty + ' ' + it.unit + ' 嗎？', '仍要扣帳'))) return;
+    const note = ($('dedNote') && $('dedNote').value.trim()) || '';
+    const payload = { opId: uuid(), locId: this.loc.id, code: it.code, qty, note };
+    it.deds = it.deds || [];
+    const local = { id: payload.opId, empId: this.me.empId, name: this.me.name, qty, note, local: true };
+    it.deds.push(local);
+    this.dedNote = '';
+    toast('已扣帳：' + it.code + ' ' + qty + ' ' + it.unit);
+    this.sel = null; this.expr = ''; this.calcResult = null; this.render(); this.renderPad();
+    Sync.flying.add(payload.opId);
+    Sync.push({ type: 'deductSave', opId: payload.opId, payload, label: '扣帳 ' + it.code + ' ' + it.name + '：' + qty, locId: payload.locId, code: it.code, me: this.me });
+    this.inflight++; this.paintInflight();
+    let r;
+    try { r = await api('deductSave', payload, this.token); }
+    catch (e) {
+      this.inflight--; Sync.flying.delete(payload.opId); this.paintInflight(); Sync.paint();
+      if (!(e instanceof NetError)) { Sync.remove(payload.opId); toast(it.code + ' 扣帳沒有送出：' + e.message, true); return this.load(false); }
+      return toast('網路不穩，扣帳已暫存在手機，恢復連線後自動上傳', true);
+    }
+    this.inflight--; Sync.flying.delete(payload.opId); this.paintInflight();
+    Sync.remove(payload.opId);
+    if (!r.ok) { toast(r.error, true); return this.load(false); }
+    delete local.local; this.render();
+  },
+  async openMine() {
+    show('sMine'); Sync.paint();
+    $('mineList').innerHTML = '<p class="muted">載入中…</p>';
+    let r;
+    try { r = await api('deductMine', {}, this.token); } catch (e) { $('mineList').innerHTML = '<div class="card">無法連線，請確認網路後再試。</div>'; return; }
+    if (!r.ok) return this.handleErr(r);
+    this.mineData = r.deducts;
+    const open = r.batch && r.batch.deductOpen;
+    const q = Sync.queue().filter(j => j.type === 'deductSave' && j.me && j.me.empId === this.me.empId && !j.payload.id);
+    $('mineList').innerHTML = (!open && r.batch ? '<div class="card" style="margin-bottom:10px;color:#9a3412">管理者已關閉扣帳，紀錄只能查看，不能修改。</div>' : '') +
+      (q.length ? '<div class="card" style="margin-bottom:10px">還有 ' + q.length + ' 筆扣帳暫存在手機等待上傳，上傳後才會出現在下面。</div>' : '') +
+      (r.deducts.length ? r.deducts.map(d => '<div class="mrow"><div class="top2"><div><b class="mono">' + esc(d.code) + '</b>　' + esc(d.itemName) + '<div class="small muted">' + esc(d.locName) + '｜' + esc(d.updatedAt) + (d.note ? '｜' + esc(d.note) : '') + '</div></div><div style="text-align:right"><b style="font-size:1.2rem;color:#9a3412">' + esc(d.qty) + '</b> <span class="small">' + esc(d.unit) + '</span></div></div>' +
+        (open ? '<div style="text-align:right"><button class="linkbtn" onclick="Staff.editDed(\'' + d.id + '\')">修改</button> <button class="linkbtn warn" onclick="Staff.delDed(\'' + d.id + '\')">刪除</button></div>' : '') + '</div>').join('') : '<p class="muted" style="text-align:center;padding:30px">目前沒有你的扣帳紀錄</p>');
+  },
+  async editDed(id) {
+    const d = this.mineData.find(x => x.id === id); if (!d) return;
+    const v = await dialog({ title: '修改扣帳', html: '<p class="small">' + esc(d.code) + ' ' + esc(d.itemName) + '｜' + esc(d.locName) + '</p><label class="field"><span>扣帳數量（' + esc(d.unit) + '）</span><input id="edQ" inputmode="numeric" value="' + esc(d.qty) + '"></label><label class="field"><span>備註</span><input id="edN" value="' + esc(d.note) + '"></label>', buttons: [{ label: '取消', value: null }, { label: '儲存', cls: 'pri', value: bg => ({ qty: bg.querySelector('#edQ').value.trim(), note: bg.querySelector('#edN').value.trim() }) }] });
+    if (!v) return;
+    if (!/^\d+$/.test(v.qty) || Number(v.qty) <= 0) return toast('扣帳數量必須是大於 0 的整數', true);
+    try { const r = await api('deductSave', { opId: uuid(), id, qty: String(Number(v.qty)), note: v.note }, this.token); if (!r.ok) return toast(r.error, true); toast('已修改'); } catch (e) { return toast('無法連線，請稍後再試', true); }
+    this.openMine();
+  },
+  async delDed(id) {
+    const d = this.mineData.find(x => x.id === id); if (!d) return;
+    if (!(await confirmBox('刪除扣帳', d.code + ' ' + d.itemName + '｜' + d.locName + '\n扣帳 ' + d.qty + ' ' + d.unit + ' 將被刪除（修改紀錄會保留）。', '刪除'))) return;
+    try { const r = await api('deductRemove', { id }, this.token); if (!r.ok) return toast(r.error, true); toast('已刪除'); } catch (e) { return toast('無法連線，請稍後再試', true); }
+    this.openMine();
+  },
+
   setFilter(f) { this.filter = f; this.render(); },
   setCat(c) { this.cat = c; this.render(); $('list').scrollTop = 0; },
   toggleSort() { this.sort = this.sort === 'box' ? 'seq' : 'box'; this.render(); },
@@ -537,7 +690,8 @@ const Staff = {
   renderPad() {
     const pad = $('pad');
     const it = this.sel && this.item();
-    if (!it) { pad.innerHTML = '<div class="hint">點選上方藥品開始填寫</div>'; return; }
+    if (!it) { pad.innerHTML = '<div class="hint">點選上方藥品開始' + (this.work === 'deduct' ? '扣帳' : '填寫') + '</div>'; return; }
+    if (this.work === 'deduct') { pad.innerHTML = this.renderDedPad(it); return; }
     const box = this.selBox ? it.recs.find(r => r.id === this.selBox) : null;
     const m = this.mine(it);
     const cur = box ? box.qty : (m ? m.qty : '');
@@ -588,6 +742,7 @@ const Staff = {
     const raw = fromCalc != null ? fromCalc : ($('qty').value || '').trim();
     if (!/^\d+$/.test(raw)) return toast('數量必須是 0 以上的整數', true);
     const qty = String(Number(raw));
+    if (this.work === 'deduct') return this.submitDeduct(qty, it);
     const expr = fromCalc != null ? (calcExpr || '') : (this.fillExpr || '');
     const box = this.selBox ? it.recs.find(r => r.id === this.selBox) : null;
     // R17 預設為零的品項填入大於 0 時再次確認
@@ -618,7 +773,7 @@ const Staff = {
     m.qty = payload.qty; m.expr = payload.expr; m.local = true;
   },
   inflight: 0,
-  paintInflight() { const p = this.loc ? this.items.filter(i => this.counted(i)).length + ' / ' + this.items.filter(i => !i.zero || i.recs.length).length : ''; $('cntProg').textContent = (this.inflight ? '傳送中… ' : '') + p; },
+  paintInflight() { if (this.work === 'deduct') { $('cntProg').textContent = this.inflight ? '傳送中…' : ''; return; } const p = this.loc ? this.items.filter(i => this.counted(i)).length + ' / ' + this.items.filter(i => !i.zero || i.recs.length).length : ''; $('cntProg').textContent = (this.inflight ? '傳送中… ' : '') + p; },
   async send(payload, it, retry) {
     if (!retry) {
       this.applyLocalSave(it, payload);
@@ -736,7 +891,7 @@ const Sync = {
   paint() {
     const n = this.queue().filter(j => !this.flying.has(j.opId || j.payload.opId) && (!Staff.me || !j.me || j.me.empId === Staff.me.empId)).length;
     const text = n ? (navigator.onLine ? '有 ' + n + ' 筆資料等待上傳，連線後會自動送出' : '目前離線，有 ' + n + ' 筆資料暫存在手機') : (!navigator.onLine ? '目前離線，填寫的資料會先暫存在手機' : '');
-    ['homeSync', 'cntSync'].forEach(id => { const el = $(id); el.textContent = text; el.classList.toggle('hidden', !text); el.classList.toggle('off', !navigator.onLine); });
+    ['homeSync', 'cntSync', 'mineSync'].forEach(id => { const el = $(id); el.textContent = text; el.classList.toggle('hidden', !text); el.classList.toggle('off', !navigator.onLine); });
   },
   // 把還沒上傳的資料疊到畫面上
   applyLocal(S) {
@@ -752,6 +907,9 @@ const Sync = {
         m.qty = j.payload.qty; m.expr = j.payload.expr; m.local = true;
       } else if (j.type === 'remove') {
         const m = S.mine(it); if (m) it.recs = it.recs.filter(r => r !== m);
+      } else if (j.type === 'deductSave' && !j.payload.id) {
+        it.deds = it.deds || [];
+        if (!it.deds.some(d => d.id === j.payload.opId)) it.deds.push({ id: j.payload.opId, empId: S.me.empId, name: S.me.name, qty: j.payload.qty, note: j.payload.note, local: true });
       }
     });
   },
@@ -941,7 +1099,8 @@ const Admin = {
       '<div class="stat"><span class="small muted">預設為零（未填）</span><b>' + zero + '</b></div>' +
       '<div class="stat"><span class="small muted">尚未盤點</span><b>' + unc + '</b></div>' +
       '<div class="stat"><span class="small muted">TOSHO 待人工確認</span><b style="color:' + (pend ? 'var(--c-warn)' : 'inherit') + '">' + pend + '</b></div>' +
-      '<div class="stat"><span class="small muted">同仁手動新增</span><b>' + manual + '</b></div></div>';
+      '<div class="stat"><span class="small muted">同仁手動新增</span><b>' + manual + '</b></div>' +
+      '<div class="stat"><span class="small muted">有扣帳的品項（' + ((this.batch() || {}).deductOpen ? '扣帳開放中' : '扣帳已關閉') + '）</span><b>' + its.filter(i => i.deduct).length + '</b></div></div>';
     h += '<div class="card"><h2 class="sec">各位置進度</h2><table class="t"><thead><tr><th>位置</th><th style="width:50%">進度</th><th class="num">已盤／應盤</th><th class="num">待確認</th></tr></thead><tbody>' +
       r.progress.map(p => { const pct = p.total ? Math.round(p.done / p.total * 100) : 0; return '<tr><td>' + esc(p.name) + '</td><td><div class="pbar"><i style="width:' + pct + '%"></i></div></td><td class="num">' + p.done + ' / ' + p.total + '（' + pct + '%）</td><td class="num">' + (p.pending || '') + '</td></tr>'; }).join('') +
       '</tbody></table><p class="small muted">應盤品項不含「預設為零」且沒人填寫的品項。</p></div>';
@@ -1056,7 +1215,7 @@ const Admin = {
     this.cache.summary = r; this.sPage = 0;
     $('aBody').innerHTML = '<div class="toolbar"><input type="search" id="smQ" placeholder="搜尋代碼、品名" oninput="Admin.sPage=0;Admin.renderSummary()">' +
       catSelect('smC', 'Admin.sPage=0;Admin.renderSummary()') +
-      '<select id="smF" onchange="Admin.sPage=0;Admin.renderSummary()"><option value="">全部品項</option><option value="unc">尚未盤點</option><option value="done">已盤點</option><option value="zero">預設為零</option><option value="manual">手動新增</option><option value="pend">TOSHO 待確認</option><option value="new">新品項</option><option value="multi">多人填寫</option></select>' +
+      '<select id="smF" onchange="Admin.sPage=0;Admin.renderSummary()"><option value="">全部品項</option><option value="unc">尚未盤點</option><option value="done">已盤點</option><option value="zero">預設為零</option><option value="manual">手動新增</option><option value="pend">TOSHO 待確認</option><option value="new">新品項</option><option value="multi">多人填寫</option><option value="ded">有扣帳</option><option value="neg">淨量小於 0</option></select>' +
       '<span class="small muted" style="flex:1">更新於 ' + esc(r.time) + '</span><button class="btn sm" onclick="Admin.go(\'summary\')">重新整理</button></div>' +
       '<div class="legend"><span>點一列可看明細與修改</span><span>空白 = 這個位置沒人填</span><span><span class="tag">未盤</span> 總量尚無資料</span></div>' +
       '<div class="tbl-wrap" id="smTbl"></div><div class="pager" id="smPager"></div>';
@@ -1069,16 +1228,16 @@ const Admin = {
       if (cat && catOf(it.code) !== cat) return false;
       if (q && !(it.code + ' ' + it.name + ' ' + it.generic).toLowerCase().includes(q)) return false;
       if (f === 'unc') return it.total === null; if (f === 'done') return it.counted; if (f === 'zero') return it.zero;
-      if (f === 'manual') return it.manual; if (f === 'pend') return it.pending > 0; if (f === 'new') return it.isNew; if (f === 'multi') return it.writers.length > 1;
+      if (f === 'manual') return it.manual; if (f === 'pend') return it.pending > 0; if (f === 'new') return it.isNew; if (f === 'multi') return it.writers.length > 1; if (f === 'ded') return it.deduct > 0; if (f === 'neg') return it.net !== null && it.net < 0;
       return true;
     });
     const PS = 200, pages = Math.max(1, Math.ceil(list.length / PS));
     if (this.sPage >= pages) this.sPage = pages - 1;
     const rows = list.slice(this.sPage * PS, this.sPage * PS + PS);
-    $('smTbl').innerHTML = '<table class="t"><thead><tr><th>代碼</th><th>商品名</th><th class="c">單位</th>' + L.map(l => '<th class="num">' + esc(l.name) + '</th>').join('') + '<th class="num">總量</th><th>填寫人</th><th>狀態</th></tr></thead><tbody>' +
+    $('smTbl').innerHTML = '<table class="t"><thead><tr><th>代碼</th><th>商品名</th><th class="c">單位</th>' + L.map(l => '<th class="num">' + esc(l.name) + '</th>').join('') + '<th class="num">盤點總量</th><th class="num">扣帳</th><th class="num">淨量</th><th>填寫人</th><th>狀態</th></tr></thead><tbody>' +
       rows.map(it => '<tr class="click' + (it.total === null ? ' unc' : '') + (it.manual ? ' manual' : '') + '" onclick="Admin.detail(\'' + esc(it.code) + '\')"><td class="mono">' + esc(it.code) + '</td><td class="wrap">' + esc(it.name) + '</td><td class="c' + (it.unitAlert ? ' unitcell on' : '') + '">' + esc(it.unit) + '</td>' +
         L.map(l => '<td class="num">' + (it.per[l.id] != null ? it.per[l.id] : '') + '</td>').join('') +
-        '<td class="num"><b>' + (it.total === null ? '' : it.total) + '</b></td><td class="small">' + esc(it.writers.join('、')) + '</td><td>' +
+        '<td class="num">' + (it.total === null ? '' : it.total) + '</td><td class="num" style="color:#9a3412">' + (it.deduct ? '−' + it.deduct : '') + '</td><td class="num"><b' + (it.net !== null && it.net < 0 ? ' style="color:var(--c-warn)"' : '') + '>' + (it.net === null ? '' : it.net) + '</b></td><td class="small">' + esc(it.writers.join('、')) + '</td><td>' +
         (it.total === null ? '<span class="tag">未盤</span> ' : '') + (it.zero ? '<span class="tag zero">預設為零</span> ' : '') + (it.manual ? '<span class="tag manual">手動新增</span> ' : '') + (it.pending ? '<span class="tag pend">待確認 ' + it.pending + '</span> ' : '') + (it.isNew ? '<span class="tag new">新品項</span>' : '') + '</td></tr>').join('') + '</tbody></table>';
     $('smPager').innerHTML = '共 ' + list.length + ' 項　<button class="btn sm" ' + (this.sPage ? '' : 'disabled') + ' onclick="Admin.sPage--;Admin.renderSummary()">上一頁</button> 第 ' + (this.sPage + 1) + ' / ' + pages + ' 頁 <button class="btn sm" ' + (this.sPage < pages - 1 ? '' : 'disabled') + ' onclick="Admin.sPage++;Admin.renderSummary()">下一頁</button>';
   },
@@ -1093,6 +1252,8 @@ const Admin = {
       (recs.length ? recs.map(x => '<tr><td>' + esc(locName(x.locId)) + '</td><td>' + esc(x.name) + '</td><td class="num"><b>' + (x.qty === '' ? '<span class="tag pend">待確認</span>' : esc(x.qty)) + '</b></td><td class="small">' + esc(x.expr) + '</td><td class="small">' + (x.source === 'tosho' ? esc(x.machine) + '號機 第 ' + esc(x.box) + ' 盒' : '手動') + '</td><td class="small">' + esc(x.updatedAt) + '</td>' +
         '<td><button class="btn sm" onclick="Admin.editRec(\'' + x.id + '\',\'' + esc(x.qty) + '\')">修改</button> <button class="btn sm warn" onclick="Admin.delRec(\'' + x.id + '\')">刪除</button></td></tr>').join('') : '<tr><td colspan="7" class="muted">還沒有任何紀錄</td></tr>') + '</tbody></table>' +
       '<p><button class="btn sm" onclick="Admin.addRec(\'' + esc(code) + '\')">＋ 管理者新增一筆</button></p>' +
+      '<h3 style="font-size:1rem;color:#9a3412">扣帳紀錄（合計 ' + (it.deduct || 0) + '，淨量 ' + (it.net === null ? '未盤' : it.net) + '）</h3><table class="t"><thead><tr><th>位置</th><th>扣帳人</th><th class="num">數量</th><th>備註</th><th>更新時間</th><th></th></tr></thead><tbody>' +
+      ((r.deducts || []).length ? r.deducts.map(x => '<tr><td>' + esc(locName(x.locId)) + '</td><td>' + esc(x.name) + '</td><td class="num"><b>' + esc(x.qty) + '</b></td><td class="small">' + esc(x.note) + '</td><td class="small">' + esc(x.updatedAt) + '</td><td><button class="btn sm" onclick="Admin.editDed(\'' + x.id + '\',\'' + esc(x.qty) + '\')">修改</button> <button class="btn sm warn" onclick="Admin.delDed(\'' + x.id + '\')">刪除</button></td></tr>').join('') : '<tr><td colspan="6" class="muted">沒有扣帳</td></tr>') + '</tbody></table>' +
       '<h3 style="font-size:1rem">修改紀錄</h3><div style="max-height:220px;overflow:auto"><table class="t"><tbody>' +
       (r.logs.length ? r.logs.map(l => '<tr><td class="small">' + esc(l.time) + '</td><td class="small">' + esc(l.actor) + '</td><td class="small">' + esc(l.action) + '</td><td class="small">' + esc(locName(l.locId)) + '</td><td class="small num">' + esc(l.oldQty) + ' → ' + esc(l.newQty) + '</td><td class="small wrap">' + esc(l.note) + '</td></tr>').join('') : '<tr><td class="muted">沒有修改紀錄</td></tr>') + '</tbody></table></div>';
     this.detailCode = code;
@@ -1104,6 +1265,16 @@ const Admin = {
     if (!v) return;
     await this.call('adminSaveRecord', { batchId: this.batchId, recordId: id, qty: v.qty, note: v.note });
     toast('已修改'); await this.refreshDetail();
+  },
+  async editDed(id, qty) {
+    const v = await dialog({ title: '修改扣帳數量', html: '<label class="field"><span>扣帳數量</span><input id="edQ" inputmode="numeric" value="' + esc(qty) + '"></label><label class="field"><span>修改原因（會寫入修改紀錄）</span><input id="edN"></label>', buttons: [{ label: '取消', value: null }, { label: '儲存', cls: 'pri', value: bg => ({ qty: bg.querySelector('#edQ').value.trim(), note: bg.querySelector('#edN').value.trim() }) }] });
+    if (!v) return;
+    await this.call('adminSaveDeduct', { id, qty: v.qty, note: v.note }); toast('已修改'); await this.refreshDetail();
+  },
+  async delDed(id) {
+    const note = await dialog({ title: '刪除這筆扣帳', html: '<label class="field"><span>刪除原因（會寫入修改紀錄）</span><input id="ddN"></label>', buttons: [{ label: '取消', value: null }, { label: '刪除', cls: 'warn', value: bg => bg.querySelector('#ddN').value.trim() }] });
+    if (note === null) return;
+    await this.call('adminDeleteDeduct', { id, note }); toast('已刪除'); await this.refreshDetail();
   },
   async delRec(id) {
     const note = await dialog({ title: '刪除這筆紀錄', html: '<label class="field"><span>刪除原因（會寫入修改紀錄）</span><input id="drN"></label>', buttons: [{ label: '取消', value: null }, { label: '刪除', cls: 'warn', value: bg => bg.querySelector('#drN').value.trim() }] });
@@ -1222,10 +1393,10 @@ const Admin = {
       '<div class="grid2"><label class="field"><span>盤點名稱</span><input id="nbName" placeholder="例如 2026年12月總盤"></label><label class="field"><span>類型</span><select id="nbType"><option>總盤</option><option>季盤</option></select></label>' +
       '<label class="field"><span>承接哪一次的設定（位置、單位提醒、預設為零、盒號）</span><select id="nbPrev">' + (this.batches.length ? '<option value="">最近一次：' + esc(this.batches[0].name) + '</option>' + this.batches.slice(1).map(b => '<option value="' + b.id + '">' + esc(b.name) + '</option>').join('') : '') + '<option value="none">不承接，全部重新設定</option></select></label></div>' +
       '<button class="btn pri" onclick="Admin.newBatch()">選擇盤點本 Excel</button></div>';
-    h += '<div class="card" style="margin-top:16px"><h2 class="sec">所有盤點</h2><table class="t"><thead><tr><th>名稱</th><th>類型</th><th>狀態</th><th class="num">品項</th><th class="num">盤點紀錄</th><th>盤點本檔名</th><th>建立</th><th></th></tr></thead><tbody>' +
-      (this.batches.map(b => '<tr><td><b>' + esc(b.name) + '</b></td><td>' + esc(b.type) + '</td><td><span class="tag ' + (b.status === '盤點中' ? 'ok' : '') + '">' + esc(b.status) + '</span></td><td class="num">' + b.itemCount + '</td><td class="num">' + b.records + '</td><td class="small">' + esc(b.sourceFile) + '</td><td class="small">' + esc(b.createdAt) + '<br>' + esc(b.createdBy) + '</td><td>' +
+    h += '<div class="card" style="margin-top:16px"><h2 class="sec">所有盤點</h2><table class="t"><thead><tr><th>名稱</th><th>類型</th><th>狀態</th><th class="num">品項</th><th class="num">盤點紀錄</th><th>扣帳</th><th>盤點本檔名</th><th>建立</th><th></th></tr></thead><tbody>' +
+      (this.batches.map(b => '<tr><td><b>' + esc(b.name) + '</b></td><td>' + esc(b.type) + '</td><td><span class="tag ' + (b.status === '盤點中' ? 'ok' : '') + '">' + esc(b.status) + '</span></td><td class="num">' + b.itemCount + '</td><td class="num">' + b.records + '</td><td><span class="tag ' + (b.deductOpen ? 'ok' : '') + '">' + (b.deductOpen ? '開放' : '關閉') + '</span> <button class="btn sm" onclick="Admin.toggleDeduct(\'' + b.id + '\',' + !b.deductOpen + ')">' + (b.deductOpen ? '關閉扣帳' : '開放扣帳') + '</button></td><td class="small">' + esc(b.sourceFile) + '</td><td class="small">' + esc(b.createdAt) + '<br>' + esc(b.createdBy) + '</td><td>' +
         (b.status !== '盤點中' ? '<button class="btn sm pri" onclick="Admin.setStatus(\'' + b.id + '\',\'盤點中\')">' + (b.status === '已結束' ? '重新開放' : '開始盤點') + '</button> ' : '<button class="btn sm warn" onclick="Admin.setStatus(\'' + b.id + '\',\'已結束\')">結束盤點</button> ') +
-        '<button class="btn sm" onclick="Admin.rename(\'' + b.id + '\')">改名</button></td></tr>').join('') || '<tr><td colspan="8" class="muted">還沒有盤點</td></tr>') + '</tbody></table>' +
+        '<button class="btn sm" onclick="Admin.rename(\'' + b.id + '\')">改名</button></td></tr>').join('') || '<tr><td colspan="9" class="muted">還沒有盤點</td></tr>') + '</tbody></table>' +
       '<p class="small muted">同一時間只能有一個「盤點中」。結束後同仁不能再填寫，管理者仍可在「彙整」修改，並留下修改紀錄。</p></div>';
     $('aBody').innerHTML = h;
   },
@@ -1258,6 +1429,12 @@ const Admin = {
     await this.call('updateBatch', { batchId: id, status });
     toast('已更新'); this.go('batches');
   },
+  async toggleDeduct(id, open) {
+    const b = this.batches.find(x => x.id === id);
+    if (!(await confirmBox(open ? '開放扣帳' : '關閉扣帳', open ? '開放後同仁可以在「' + b.name + '」新增、修改自己的扣帳。' : '關閉後同仁不能再新增、修改或刪除「' + b.name + '」的扣帳，已填的扣帳仍會計入淨量。管理者仍可在「彙整」修改。', '確定'))) return;
+    await this.call('updateBatch', { batchId: id, deductOpen: open });
+    toast(open ? '已開放扣帳' : '已關閉扣帳'); this.go('batches');
+  },
   async rename(id) {
     const b = this.batches.find(x => x.id === id);
     const v = await dialog({ title: '修改名稱', html: '<label class="field"><span>名稱</span><input id="rnN" value="' + esc(b.name) + '"></label>', buttons: [{ label: '取消', value: null }, { label: '儲存', cls: 'pri', value: bg => bg.querySelector('#rnN').value.trim() }] });
@@ -1271,9 +1448,13 @@ const Admin = {
     const col = d.pharmacyCode + '盤點';
     const warn = [];
     if (d.uncounted.length) warn.push('尚未盤點 ' + d.uncounted.length + ' 項：這些格子會保留盤點本原本的內容（通常是 0）。');
+    const ud = d.uncounted.filter(u => u.deduct);
+    if (ud.length) warn.push('有扣帳但沒有盤點數量 ' + ud.length + ' 項，扣帳沒有計入：' + ud.slice(0, 10).map(u => u.code).join('、') + (ud.length > 10 ? '…' : ''));
+    const neg = d.summary.items.filter(i => i.net !== null && i.net < 0);
+    if (neg.length) warn.push('淨量小於 0 的品項 ' + neg.length + ' 項（扣帳比盤點量多），請先到「彙整」確認：' + neg.slice(0, 10).map(i => i.code).join('、'));
     if (d.pending.length) warn.push('TOSHO 待人工確認 ' + d.pending.reduce((s, p) => s + p.pending, 0) + ' 盒：沒有計入總量。');
     if (d.manual.length) warn.push('同仁手動新增 ' + d.manual.length + ' 項：盤點本格式不能更改，無法加入，請另外下載盤點明細處理：\n' + d.manual.map(m => '．' + m.code + ' ' + m.name + '（' + m.unit + '）：' + (m.total == null ? '未盤' : m.total)).join('\n'));
-    const go = await dialog({ title: '匯出全品項盤點本', html: '<p>請選擇本次的盤點本 Excel' + (d.sourceFile ? '（匯入時的檔名：' + esc(d.sourceFile) + '）' : '') + '。系統只會把總量填入「全品項盤點本」分頁的「' + esc(col) + '」欄，其他分頁、欄位、順序與公式都不會改動。</p>' + (warn.length ? '<div class="rep" style="white-space:pre-line">' + esc(warn.join('\n\n')) + '</div>' : ''), buttons: [{ label: '取消', value: false }, { label: '選擇盤點本並匯出', cls: 'pri', value: true }], wide: true });
+    const go = await dialog({ title: '匯出全品項盤點本', html: '<p>請選擇本次的盤點本 Excel' + (d.sourceFile ? '（匯入時的檔名：' + esc(d.sourceFile) + '）' : '') + '。系統會把淨量（盤點量減扣帳量）填入「全品項盤點本」分頁的「' + esc(col) + '」欄，其他分頁、欄位、順序與公式都不會改動。</p>' + (warn.length ? '<div class="rep" style="white-space:pre-line">' + esc(warn.join('\n\n')) + '</div>' : ''), buttons: [{ label: '取消', value: false }, { label: '選擇盤點本並匯出', cls: 'pri', value: true }], wide: true });
     if (!go) return;
     const f = await pickFile('.xlsx'); if (!f) return;
     try {
@@ -1315,8 +1496,8 @@ const Admin = {
     const wb = new ExcelJS.Workbook();
     const L = s.locations;
     const ws = wb.addWorksheet('彙整');
-    ws.addRow(['藥品代碼', '商品名', '學名', '單位'].concat(L.map(l => l.name), ['總量', '狀態', '填寫人', '新增者']));
-    s.items.forEach(it => ws.addRow([it.code, it.name, it.generic, it.unit].concat(L.map(l => it.per[l.id] != null ? it.per[l.id] : null), [it.total, [it.total === null ? '未盤' : '', it.zero ? '預設為零' : '', it.manual ? '手動新增' : '', it.pending ? '待確認' + it.pending : ''].filter(Boolean).join('、'), it.writers.join('、'), it.addedBy || ''])));
+    ws.addRow(['藥品代碼', '商品名', '學名', '單位'].concat(L.map(l => l.name), ['盤點總量', '扣帳', '淨量', '狀態', '填寫人', '新增者']));
+    s.items.forEach(it => ws.addRow([it.code, it.name, it.generic, it.unit].concat(L.map(l => it.per[l.id] != null ? it.per[l.id] : null), [it.total, it.deduct || null, it.net, [it.total === null ? '未盤' : '', it.zero ? '預設為零' : '', it.manual ? '手動新增' : '', it.pending ? '待確認' + it.pending : ''].filter(Boolean).join('、'), it.writers.join('、'), it.addedBy || ''])));
     ws.getRow(1).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }];
     const w2 = wb.addWorksheet('修改紀錄');
     w2.addRow(['時間', '操作人', '身分', '動作', '位置', '藥品代碼', '舊數量', '新數量', '舊算式', '新算式', '備註']);
