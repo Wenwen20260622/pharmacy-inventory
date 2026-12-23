@@ -271,7 +271,7 @@ body.deduct .worktabs button.on { color: #9a3412; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v2.2｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v2.3｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
@@ -1330,7 +1330,7 @@ const Admin = {
     let p; try { p = await parseToshoTxt(f); } catch (e) { return alertBox('無法讀取', e.message); }
     if (p.kind !== 'map' && !(await confirmBox('這好像是數量檔', '這個檔案有「藥品數量」欄，看起來是盤點當天的數量檔。仍要當作盒號對照檔使用嗎？', '仍要使用'))) return;
     const r = await this.call('toshoMap', { batchId: this.batchId, fileName: f.name, rows: p.rows.map(x => ({ box: x.box, code: x.code, name: x.name })) });
-    await alertBox('盒號對照完成', '盒號共 ' + r.report.totalBoxes + '，空盒 ' + r.report.empty + '，對到盤點本 ' + r.report.matchedBoxes + ' 盒（' + r.report.matchedItems + ' 種藥），對不到 ' + r.report.unmatched.length + ' 盒，異常代碼 ' + r.report.odd.length + ' 盒。\n詳細內容請看下方匯入報告。');
+    await alertBox('盒號對照完成', '盒號共 ' + r.report.totalBoxes + '，空盒 ' + r.report.empty + '，對到盤點本 ' + r.report.matchedBoxes + ' 盒（' + r.report.matchedItems + ' 種藥），對不到 ' + r.report.unmatched.length + ' 盒，異常代碼 ' + r.report.odd.length + ' 盒。\n\n位置自動設定：' + (r.report.autoNew || 0) + ' 項原本沒有位置，已勾 TOSHO 與庫存區；' + (r.report.autoAdd || 0) + ' 項原本已有位置，只補勾 TOSHO。同時放在調劑台的藥，請到「品項設定」補勾調劑台。\n詳細內容請看下方匯入報告。');
     this.go('tosho');
   },
   async uploadQty(machine) {
