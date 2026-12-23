@@ -154,6 +154,11 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 .rep ul { margin: 6px 0; padding-left: 20px; max-height: 200px; overflow: auto; }
 .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: .8rem; color: var(--c-ink-2); margin-bottom: 8px; }
 .loginbox { max-width: 400px; margin: 8vh auto 0; }
+.login-wrap { display: flex; gap: 24px; justify-content: center; align-items: flex-start; }
+.login-wrap .loginbox { margin: 8vh 0 0; flex: 1; }
+#qrBox { display: none; margin-top: 8vh; text-align: center; width: 230px; }
+#qrBox svg { width: 190px; height: 190px; display: block; margin: 0 auto 8px; }
+@media (min-width: 768px) { #qrBox.ready { display: block; } }
 .loginbox h1 { font-size: 1.4rem; margin: 0 0 4px; }
 @media (max-width: 640px) { .tabs { top: 104px; } .awrap { padding: 10px; } }
 </style>
@@ -162,7 +167,7 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 
 <!-- ===== 同仁：登入 ===== -->
 <section id="sLogin" class="hidden">
-  <div class="wrap loginbox">
+  <div class="wrap login-wrap"><div class="loginbox">
     <div class="card">
       <h1>藥局盤點系統</h1>
       <p class="muted small" style="margin-top:0">請輸入員代與姓名。中途離開時，用同一組員代再登入即可回到自己的紀錄。</p>
@@ -171,6 +176,8 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
       <button class="btn pri" style="width:100%" onclick="Staff.login()">開始盤點</button>
     </div>
     <p class="small muted" style="text-align:center"><a href="#admin" class="muted">管理者登入</a></p>
+  </div>
+  <div id="qrBox" class="card"><div id="qrImg"></div><b>用手機掃描開始盤點</b><p class="small muted" style="margin:4px 0 0">在電腦上開啟時顯示，方便同仁用手機直接進入</p></div>
   </div>
 </section>
 
@@ -225,7 +232,7 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v1.3｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v1.4｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
@@ -236,6 +243,7 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 const CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbzlINQhVlqgdaYJTjIBdEpnwywfS6k9bkKlmJEll1zWMslA2Fddp8oFIBLU75dSAE7r/exec',
   EXCELJS_URL: 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',
+  QRCODE_URL: 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',
   REFRESH_SECONDS: 45
 };
 const DEMO = !CONFIG.API_URL || location.protocol === 'file:';
@@ -341,7 +349,7 @@ const Staff = {
 
   async start() {
     const s = store.get('staff');
-    if (!s) { show('sLogin'); const e = store.get('lastEmp'); if (e) { $('lgEmp').value = e.empId; $('lgName').value = e.name; } return; }
+    if (!s) { show('sLogin'); renderLoginQR(); const e = store.get('lastEmp'); if (e) { $('lgEmp').value = e.empId; $('lgName').value = e.name; } return; }
     this.token = s.token; this.me = s.me;
     Sync.start();
     this.home();
@@ -368,7 +376,7 @@ const Staff = {
 
   async logout() {
     if (Sync.queue().length && !(await confirmBox('還有資料沒上傳', '手機裡還有 ' + Sync.queue().length + ' 筆資料沒有上傳，登出後會保留，下次用同一支手機登入時再上傳。確定登出？', '登出'))) return;
-    store.del('staff'); this.token = null; show('sLogin');
+    store.del('staff'); this.token = null; show('sLogin'); renderLoginQR();
   },
 
   async home() {
@@ -671,6 +679,21 @@ const Staff = {
     } catch (e) { toast(e.message, true); }
   }
 };
+
+// 登入頁的 QR Code：只在電腦等寬螢幕顯示，內容是目前的盤點網址
+function renderLoginQR() {
+  if (window.innerWidth < 768 || $('qrImg').innerHTML) return;
+  const draw = () => {
+    try {
+      const url = location.origin + location.pathname;
+      const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+      $('qrImg').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }).replace(/fill="black"/g, 'fill="#0f5f5a"');
+      $('qrBox').classList.add('ready');
+    } catch (e) {}
+  };
+  if (window.qrcode) return draw();
+  const sc = document.createElement('script'); sc.src = CONFIG.QRCODE_URL; sc.onload = draw; document.head.appendChild(sc);
+}
 
 // ===== 離線佇列（R27 至 R29）=====
 const Sync = {
