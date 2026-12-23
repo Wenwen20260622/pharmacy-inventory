@@ -225,7 +225,7 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v1.2｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v1.3｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
@@ -751,9 +751,9 @@ function loadExcelJS() {
   return ExcelJSReady;
 }
 const norm = s => String(s == null ? '' : s).replace(/\s/g, '');
-// 藥品分類：依藥品代碼第一個字母（使用者 2026-12-23 提供的規則）
+// 藥品分類：依藥品代碼第一個字母（使用者 2026-12-23 提供：T 錠劑；I、V、M 針劑；C、L、O、P、S 液粉外用；F 食品）
 const CATS = [['T', '錠劑'], ['I', '針劑'], ['C', '液粉外用'], ['F', '食品'], ['X', '其他']];
-function catOf(code) { const c = String(code || '').charAt(0).toUpperCase(); return c === 'T' ? 'T' : (c === 'I' || c === 'V') ? 'I' : 'CLOP'.includes(c) && c ? 'C' : c === 'F' ? 'F' : 'X'; }
+function catOf(code) { const c = String(code || '').charAt(0).toUpperCase(); return c === 'T' ? 'T' : (c === 'I' || c === 'V' || c === 'M') ? 'I' : 'CLOPS'.includes(c) && c ? 'C' : c === 'F' ? 'F' : 'X'; }
 const catSelect = (id, onchange) => '<select id="' + id + '" onchange="' + onchange + '"><option value="">全部分類</option>' + CATS.map(c => '<option value="' + c[0] + '">' + c[1] + '</option>').join('') + '</select>';
 function cellText(c) { const t = c && c.text; return t == null ? '' : String(t).trim(); }
 function readFile(file) { return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('無法讀取檔案')); r.readAsArrayBuffer(file); }); }
