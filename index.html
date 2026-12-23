@@ -233,7 +233,7 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v2.0｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v2.1｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
@@ -955,7 +955,7 @@ const Admin = {
     this.dirty = {}; this.page = 0;
     $('aBody').innerHTML = '<div class="toolbar"><input type="search" id="itQ" placeholder="搜尋代碼、品名、盒號" oninput="Admin.page=0;Admin.renderItems()">' +
       catSelect('itC', 'Admin.page=0;Admin.renderItems()') +
-      '<select id="itF" onchange="Admin.page=0;Admin.renderItems()"><option value="">全部品項</option><option value="new">新品項（待確認）</option><option value="manual">手動新增</option><option value="ua">單位提醒</option><option value="zero">預設為零</option><option value="box">有 TOSHO 盒號</option><option value="set">有指定位置</option><option value="noset">尚未指定位置</option></select>' +
+      '<select id="itF" onchange="Admin.page=0;Admin.renderItems()"><option value="">全部品項</option><option value="new">新品項（待確認）</option><option value="manual">手動新增</option><option value="ua">單位提醒</option><option value="zero">預設為零</option><option value="box">有 TOSHO 盒號</option><option value="set">有指定位置</option><option value="noset">尚未設定（沒有位置也不是預設為零）</option></select>' +
       '<span style="flex:1"></span><button class="btn" onclick="Admin.confirmAllNew()">篩選結果的新品項全部確認</button><button class="btn pri" id="itSave" onclick="Admin.saveItems()" disabled>儲存變更</button></div>' +
       '<div class="legend"><span>位置都不勾 = 出現在所有一般位置（TOSHO 只列有盒號的品項）</span><span>點單位格子 = 開關單位提醒</span><span>點位置欄標題 = 目前篩選結果全部勾選或取消（可先用搜尋篩選）</span><span><span class="tag new">新</span> 上次沒有的品項</span><span><span class="tag manual">手動</span> 同仁新增</span></div>' +
       '<div class="tbl-wrap" id="itTbl"></div><div class="pager" id="itPager"></div>';
@@ -970,7 +970,7 @@ const Admin = {
       if (cat && catOf(d.code) !== cat) return false;
       if (q && !(d.code + ' ' + d.name + ' ' + d.generic + ' ' + d.boxes).toLowerCase().includes(q)) return false;
       if (f === 'new') return d.isNew; if (f === 'manual') return d.manual; if (f === 'ua') return d.unitAlert; if (f === 'zero') return d.zero;
-      if (f === 'box') return !!d.boxes; if (f === 'set') return d.locs.length > 0; if (f === 'noset') return d.locs.length === 0;
+      if (f === 'box') return !!d.boxes; if (f === 'set') return d.locs.length > 0; if (f === 'noset') return d.locs.length === 0 && !d.zero;
       return true;
     });
   },
