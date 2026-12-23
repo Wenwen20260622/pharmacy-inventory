@@ -178,6 +178,10 @@ body.deduct .worktabs button.on { color: #9a3412; }
 .loginbox h1 { font-size: 1.4rem; margin: 0 0 4px; }
 @media (max-width: 640px) { .tabs { top: 104px; } .awrap { padding: 10px; } }
 
+/* ===== 切帳時間點（2026-12-23）===== */
+.cutin { width: 76px; padding: 6px 8px; border: 1px solid var(--c-rule); border-radius: 8px; min-height: 36px; font-variant-numeric: tabular-nums; }
+.cutin.wide { width: 150px; }
+.cutin.dirty { background: #fff7d6; border-color: #e0b100; }
 /* ===== 使用手冊（2026-12-23）===== */
 .guide-ov { position: fixed; inset: 0; z-index: 900; background: var(--c-bg); overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .guide-ov > header { position: sticky; top: 0; z-index: 2; }
@@ -317,7 +321,7 @@ body.deduct .worktabs button.on { color: #9a3412; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v2.4｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v2.5｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
@@ -1044,7 +1048,30 @@ async function parseInventoryXlsx(file) {
     if (!it.code) { if (it.name || it.generic || it.unit) skipped.push(r); continue; }
     items.push(it);
   }
-  return { sheet: ws.name, headRow, col, items, skipped };
+  return { sheet: ws.name, headRow, col, items, skipped, cutoffRows: parseCutoffRows(wb) };
+}
+
+// 盤點本「切帳時間」分頁：庫台、切帳時間點、切帳號碼、庫台對應藥局（2026-12-23）
+const CUT_HEAD = { station: '庫台', time: '切帳時間點', number: '切帳號碼', pharmacy: '庫台對應藥局' };
+function findCutoffSheet(wb) {
+  const ws = wb.worksheets.find(w => /切帳/.test(norm(w.name)));
+  if (!ws) return null;
+  for (let r = 1; r <= Math.min(5, ws.rowCount); r++) {
+    const col = {};
+    ws.getRow(r).eachCell((c, i) => { const h = norm(cellText(c)); Object.keys(CUT_HEAD).forEach(k => { if (h === CUT_HEAD[k]) col[k] = i; }); });
+    if (col.station && col.time) return { ws, headRow: r, col };
+  }
+  return null;
+}
+function parseCutoffRows(wb) {
+  const f = findCutoffSheet(wb); if (!f) return [];
+  const rows = [];
+  for (let r = f.headRow + 1; r <= f.ws.rowCount; r++) {
+    const row = f.ws.getRow(r);
+    const station = cellText(row.getCell(f.col.station)), pharmacy = f.col.pharmacy ? cellText(row.getCell(f.col.pharmacy)) : '';
+    if (station || pharmacy) rows.push({ row: r, station, pharmacy });
+  }
+  return rows;
 }
 
 // R36 TOSHO TXT（Big5，Tab 分隔）
@@ -1068,7 +1095,7 @@ function guessMachine(name) {
 
 const Admin = {
   token: null, me: null, batches: [], batchId: null, tab: 'overview', cache: {},
-  TABS: [['overview', '總覽'], ['items', '品項設定'], ['summary', '彙整'], ['tosho', 'TOSHO'], ['logs', '紀錄'], ['batches', '盤點批次'], ['settings', '設定']],
+  TABS: [['overview', '總覽'], ['items', '品項設定'], ['summary', '彙整'], ['tosho', 'TOSHO'], ['cutoff', '切帳'], ['logs', '紀錄'], ['batches', '盤點批次'], ['settings', '設定']],
 
   async start() {
     const s = store.get('admin');
@@ -1344,6 +1371,51 @@ const Admin = {
   },
 
   // ----- TOSHO（R36 至 R47）-----
+  async tab_cutoff() {
+    const r = await this.call('cutoffList', { batchId: this.batchId });
+    this.cutRows = r.rows; this.cutDirty = {};
+    let h = '<div class="card"><div class="toolbar"><h2 class="sec" style="margin:0">切帳時間點</h2><span class="small muted">比照盤點本「切帳時間」分頁。時間只填時分（例如 17:30），匯出全品項盤點本時會一起填入該分頁。</span><span style="flex:1"></span>' +
+      (r.rows.length ? '<button class="btn sm" onclick="Admin.loadCutoff()">重新讀取盤點本的切帳表</button><button class="btn pri" id="cutSave" onclick="Admin.saveCutoff()" disabled>儲存變更</button>' : '') + '</div>';
+    if (!r.rows.length) {
+      h += '<p>這個盤點還沒有切帳表。請選擇當次的盤點本 Excel，系統會讀取「切帳時間」分頁的庫台與藥局。</p><button class="btn pri" onclick="Admin.loadCutoff()">從盤點本讀取切帳表</button></div>';
+      $('aBody').innerHTML = h; return;
+    }
+    const done = r.rows.filter(x => x.time).length;
+    h += '<p class="small muted" style="margin:8px 0">已登記時間 ' + done + '／' + r.rows.length + ' 列</p><div class="tbl-wrap"><table class="t cut"><thead><tr><th class="num">列</th><th>庫台</th><th>切帳時間點</th><th>切帳號碼</th><th>庫台對應藥局</th><th>登記</th></tr></thead><tbody>' +
+      r.rows.map(x => '<tr data-row="' + x.row + '"><td class="num small muted">' + x.row + '</td><td class="mono">' + esc(x.station) + '</td>' +
+        '<td><input class="cutin" inputmode="numeric" placeholder="時:分" maxlength="5" value="' + esc(x.time) + '" oninput="Admin.cutEdit(' + x.row + ',\'time\',this)"> <button class="btn sm" onclick="Admin.cutNow(' + x.row + ')">現在</button></td>' +
+        '<td><input class="cutin wide" value="' + esc(x.number) + '" oninput="Admin.cutEdit(' + x.row + ',\'number\',this)"></td>' +
+        '<td>' + esc(x.pharmacy) + '</td><td class="small muted">' + (x.updatedAt ? esc(x.updatedBy) + '<br>' + esc(x.updatedAt) : '') + '</td></tr>').join('') + '</tbody></table></div></div>';
+    $('aBody').innerHTML = h;
+  },
+  cutEdit(row, k, el) {
+    const x = this.cutRows.find(c => c.row === row);
+    const d = this.cutDirty[row] = this.cutDirty[row] || { row, time: x.time, number: x.number };
+    d[k] = el.value.trim();
+    if (d.time === x.time && d.number === x.number) delete this.cutDirty[row];
+    el.classList.toggle('dirty', el.value.trim() !== x[k]);
+    $('cutSave').disabled = !Object.keys(this.cutDirty).length;
+  },
+  cutNow(row) {
+    const d = new Date(), v = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const el = document.querySelector('tr[data-row="' + row + '"] input.cutin'); el.value = v; this.cutEdit(row, 'time', el);
+  },
+  async saveCutoff() {
+    const changes = Object.values(this.cutDirty); if (!changes.length) return;
+    const bad = changes.find(c => c.time && !/^\d{1,2}[:：]\d{2}$/.test(c.time));
+    if (bad) return toast('第 ' + bad.row + ' 列的時間請用 17:30 這種格式', true);
+    const r = await this.call('cutoffSave', { batchId: this.batchId, changes });
+    toast('已儲存 ' + r.updated + ' 列'); this.go('cutoff');
+  },
+  async loadCutoff() {
+    const f = await pickFile('.xlsx'); if (!f) return;
+    let rows;
+    try { toast('讀取中…'); await loadExcelJS(); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await readFile(f)); rows = parseCutoffRows(wb); } catch (e) { return alertBox('無法讀取', e.message); }
+    if (!rows.length) return alertBox('無法讀取', '這份檔案沒有「切帳時間」分頁，或第一列找不到「庫台」「切帳時間點」標題。');
+    const r = await this.call('cutoffLoad', { batchId: this.batchId, rows });
+    await alertBox('讀取完成', '讀到 ' + r.count + ' 列' + (r.kept ? '，已登記的 ' + r.kept + ' 列保留原本的時間與號碼' : '') + '。');
+    this.go('cutoff');
+  },
   async tab_tosho() {
     const [st, set, rep] = await Promise.all([this.call('toshoStatus', { batchId: this.batchId }), this.call('getSettings'), this.call('reports', { batchId: this.batchId })]);
     this.settings = set;
@@ -1455,13 +1527,13 @@ const Admin = {
     const ok = await dialog({
       title: '確認匯入', wide: true,
       html: '<p>工作表「' + esc(p.sheet) + '」，標題在第 ' + p.headRow + ' 列，共讀到 <b>' + p.items.length + '</b> 個品項' + (p.skipped.length ? '，略過沒有代碼的列 ' + p.skipped.length + ' 列' : '') + '。</p>' +
-        '<p class="small">藥品代碼：' + colName('code') + '　商品名：' + colName('name') + '　學名：' + colName('generic') + '　單位：' + colName('unit') + '</p>' +
+        '<p class="small">「切帳時間」分頁：' + (p.cutoffRows.length ? '讀到 ' + p.cutoffRows.length + ' 列，可在後台「切帳」登記' : '沒有找到，之後可在「切帳」分頁另外讀取') + '</p>' + '<p class="small">藥品代碼：' + colName('code') + '　商品名：' + colName('name') + '　學名：' + colName('generic') + '　單位：' + colName('unit') + '</p>' +
         '<div class="tbl-wrap" style="max-height:260px"><table class="t"><thead><tr><th>代碼</th><th>商品名</th><th>學名</th><th>單位</th></tr></thead><tbody>' + p.items.slice(0, 8).map(i => '<tr><td class="mono">' + esc(i.code) + '</td><td>' + esc(i.name) + '</td><td>' + esc(i.generic) + '</td><td>' + esc(i.unit) + '</td></tr>').join('') + '</tbody></table></div><p class="small muted">只顯示前 8 項</p>',
       buttons: [{ label: '取消', value: false }, { label: '確認匯入', cls: 'pri', value: true }]
     });
     if (!ok) return;
     let r;
-    try { r = await api('createBatch', { name, type, prevBatchId: $('nbPrev').value, sourceFile: f.name, items: p.items, skippedNoCode: p.skipped.length, skippedRows: p.skipped }, this.token); } catch (e) { return toast(e.message, true); }
+    try { r = await api('createBatch', { name, type, prevBatchId: $('nbPrev').value, sourceFile: f.name, items: p.items, skippedNoCode: p.skipped.length, skippedRows: p.skipped, cutoffRows: p.cutoffRows }, this.token); } catch (e) { return toast(e.message, true); }
     if (!r.ok) return alertBox('無法匯入', r.error);
     this.batchId = r.batchId; this.cache = {};
     const rp = r.report;
@@ -1499,6 +1571,7 @@ const Admin = {
     const neg = d.summary.items.filter(i => i.net !== null && i.net < 0);
     if (neg.length) warn.push('淨量小於 0 的品項 ' + neg.length + ' 項（扣帳比盤點量多），請先到「彙整」確認：' + neg.slice(0, 10).map(i => i.code).join('、'));
     if (d.pending.length) warn.push('TOSHO 待人工確認 ' + d.pending.reduce((s, p) => s + p.pending, 0) + ' 盒：沒有計入總量。');
+    if (d.cutoffs && d.cutoffs.length) { const cd = d.cutoffs.filter(c => c.time || c.number).length; warn.push('切帳時間點：已登記 ' + cd + '／' + d.cutoffs.length + ' 列，會一起填入「切帳時間」分頁' + (cd < d.cutoffs.length ? '；沒登記的列維持原本內容' : '') + '。'); }
     if (d.manual.length) warn.push('同仁手動新增 ' + d.manual.length + ' 項：盤點本格式不能更改，無法加入，請另外下載盤點明細處理：\n' + d.manual.map(m => '．' + m.code + ' ' + m.name + '（' + m.unit + '）：' + (m.total == null ? '未盤' : m.total)).join('\n'));
     const go = await dialog({ title: '匯出全品項盤點本', html: '<p>請選擇本次的盤點本 Excel' + (d.sourceFile ? '（匯入時的檔名：' + esc(d.sourceFile) + '）' : '') + '。系統會把淨量（盤點量減扣帳量）填入「全品項盤點本」分頁的「' + esc(col) + '」欄，其他分頁、欄位、順序與公式都不會改動。</p>' + (warn.length ? '<div class="rep" style="white-space:pre-line">' + esc(warn.join('\n\n')) + '</div>' : ''), buttons: [{ label: '取消', value: false }, { label: '選擇盤點本並匯出', cls: 'pri', value: true }], wide: true });
     if (!go) return;
@@ -1529,10 +1602,32 @@ const Admin = {
       }
       const missing = d.codes.filter(c => !seen[c]);
       if (missing.length > d.codes.length / 2) throw new Error('這份盤點本和系統中的品項差異太大（有 ' + missing.length + ' 項對不到），請確認選對檔案。');
+      // 切帳時間點：填入「切帳時間」分頁的時間與號碼欄，以列號＋庫台＋藥局確認是同一列
+      let cutFilled = 0; const cutMiss = [];
+      const cutList = (d.cutoffs || []).filter(c => c.time || c.number);
+      if (cutList.length) {
+        const cf = findCutoffSheet(wb);
+        if (!cf) cutMiss.push('找不到「切帳時間」分頁');
+        else {
+          const same = (r, c) => cellText(cf.ws.getRow(r).getCell(cf.col.station)) === c.station && (!cf.col.pharmacy || cellText(cf.ws.getRow(r).getCell(cf.col.pharmacy)) === c.pharmacy);
+          cutList.forEach(c => {
+            let r = same(c.row, c) ? c.row : 0;
+            if (!r) for (let i = cf.headRow + 1; i <= cf.ws.rowCount; i++) if (same(i, c)) { r = i; break; }
+            if (!r) { cutMiss.push(c.station + ' ' + c.pharmacy); return; }
+            const row = cf.ws.getRow(r);
+            if (c.time) {
+              const cell = row.getCell(cf.col.time), [hh, mm] = c.time.split(':').map(Number);
+              cell.value = /h/i.test(cell.numFmt || '') ? (hh * 60 + mm) / 1440 : c.time;
+            }
+            if (c.number && cf.col.number) row.getCell(cf.col.number).value = c.number;
+            cutFilled++;
+          });
+        }
+      }
       wb.calcProperties.fullCalcOnLoad = true;
       const base = f.name.replace(/\.xlsx$/i, '');
       await downloadWorkbook(wb, base + '_' + col + '_系統匯出.xlsx');
-      alertBox('匯出完成', '已填入 ' + filled + ' 項到「' + col + '」欄。' + (notInBatch.length ? '\n盤點本中有 ' + notInBatch.length + ' 項不在系統裡，維持原本內容：' + notInBatch.slice(0, 20).join('、') + (notInBatch.length > 20 ? '…' : '') : '') + (missing.length ? '\n系統中有 ' + missing.length + ' 項在盤點本找不到：' + missing.slice(0, 20).join('、') : ''));
+      alertBox('匯出完成', '已填入 ' + filled + ' 項到「' + col + '」欄。' + (cutList.length ? '\n切帳時間點已填入 ' + cutFilled + ' 列。' + (cutMiss.length ? '\n切帳時間有 ' + cutMiss.length + ' 列在盤點本找不到：' + cutMiss.join('、') : '') : '') + (notInBatch.length ? '\n盤點本中有 ' + notInBatch.length + ' 項不在系統裡，維持原本內容：' + notInBatch.slice(0, 20).join('、') + (notInBatch.length > 20 ? '…' : '') : '') + (missing.length ? '\n系統中有 ' + missing.length + ' 項在盤點本找不到：' + missing.slice(0, 20).join('、') : ''));
     } catch (e) { alertBox('匯出失敗', e.message); }
   },
   async exportDetail() {
