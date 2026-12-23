@@ -225,7 +225,7 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v1.1｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v1.2｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
@@ -751,6 +751,10 @@ function loadExcelJS() {
   return ExcelJSReady;
 }
 const norm = s => String(s == null ? '' : s).replace(/\s/g, '');
+// 藥品分類：依藥品代碼第一個字母（使用者 2026-12-23 提供的規則）
+const CATS = [['T', '錠劑'], ['I', '針劑'], ['C', '液粉外用'], ['F', '食品'], ['X', '其他']];
+function catOf(code) { const c = String(code || '').charAt(0).toUpperCase(); return c === 'T' ? 'T' : (c === 'I' || c === 'V') ? 'I' : 'CLOP'.includes(c) && c ? 'C' : c === 'F' ? 'F' : 'X'; }
+const catSelect = (id, onchange) => '<select id="' + id + '" onchange="' + onchange + '"><option value="">全部分類</option>' + CATS.map(c => '<option value="' + c[0] + '">' + c[1] + '</option>').join('') + '</select>';
 function cellText(c) { const t = c && c.text; return t == null ? '' : String(t).trim(); }
 function readFile(file) { return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('無法讀取檔案')); r.readAsArrayBuffer(file); }); }
 function pickFile(accept) {
@@ -900,6 +904,7 @@ const Admin = {
     this.items = r.items; this.itemLocs = r.locations.filter(l => l.active);
     this.dirty = {}; this.page = 0;
     $('aBody').innerHTML = '<div class="toolbar"><input type="search" id="itQ" placeholder="搜尋代碼、品名、盒號" oninput="Admin.page=0;Admin.renderItems()">' +
+      catSelect('itC', 'Admin.page=0;Admin.renderItems()') +
       '<select id="itF" onchange="Admin.page=0;Admin.renderItems()"><option value="">全部品項</option><option value="new">新品項（待確認）</option><option value="manual">手動新增</option><option value="ua">單位提醒</option><option value="zero">預設為零</option><option value="box">有 TOSHO 盒號</option><option value="set">有指定位置</option></select>' +
       '<span style="flex:1"></span><button class="btn pri" id="itSave" onclick="Admin.saveItems()" disabled>儲存變更</button></div>' +
       '<div class="legend"><span>位置都不勾 = 出現在所有一般位置（TOSHO 只列有盒號的品項）</span><span>點單位格子 = 開關單位提醒</span><span>點位置欄標題 = 目前篩選結果全部勾選或取消（可先用搜尋篩選）</span><span><span class="tag new">新</span> 上次沒有的品項</span><span><span class="tag manual">手動</span> 同仁新增</span></div>' +
@@ -909,8 +914,10 @@ const Admin = {
   itemFiltered() {
     const q = ($('itQ') || {}).value ? $('itQ').value.trim().toLowerCase() : '';
     const f = ($('itF') || {}).value || '';
+    const cat = ($('itC') || {}).value || '';
     return this.items.filter(it => {
       const d = Object.assign({}, it, this.dirty[it.code] || {});
+      if (cat && catOf(d.code) !== cat) return false;
       if (q && !(d.code + ' ' + d.name + ' ' + d.generic + ' ' + d.boxes).toLowerCase().includes(q)) return false;
       if (f === 'new') return d.isNew; if (f === 'manual') return d.manual; if (f === 'ua') return d.unitAlert; if (f === 'zero') return d.zero;
       if (f === 'box') return !!d.boxes; if (f === 'set') return d.locs.length > 0;
@@ -989,6 +996,7 @@ const Admin = {
     const r = await this.call('summary', { batchId: this.batchId });
     this.cache.summary = r; this.sPage = 0;
     $('aBody').innerHTML = '<div class="toolbar"><input type="search" id="smQ" placeholder="搜尋代碼、品名" oninput="Admin.sPage=0;Admin.renderSummary()">' +
+      catSelect('smC', 'Admin.sPage=0;Admin.renderSummary()') +
       '<select id="smF" onchange="Admin.sPage=0;Admin.renderSummary()"><option value="">全部品項</option><option value="unc">尚未盤點</option><option value="done">已盤點</option><option value="zero">預設為零</option><option value="manual">手動新增</option><option value="pend">TOSHO 待確認</option><option value="new">新品項</option><option value="multi">多人填寫</option></select>' +
       '<span class="small muted" style="flex:1">更新於 ' + esc(r.time) + '</span><button class="btn sm" onclick="Admin.go(\'summary\')">重新整理</button></div>' +
       '<div class="legend"><span>點一列可看明細與修改</span><span>空白 = 這個位置沒人填</span><span><span class="tag">未盤</span> 總量尚無資料</span></div>' +
@@ -997,8 +1005,9 @@ const Admin = {
   },
   renderSummary() {
     const r = this.cache.summary; const L = r.locations.filter(l => l.active || r.items.some(i => i.per[l.id] != null));
-    const q = $('smQ').value.trim().toLowerCase(), f = $('smF').value;
+    const q = $('smQ').value.trim().toLowerCase(), f = $('smF').value, cat = $('smC').value;
     const list = r.items.filter(it => {
+      if (cat && catOf(it.code) !== cat) return false;
       if (q && !(it.code + ' ' + it.name + ' ' + it.generic).toLowerCase().includes(q)) return false;
       if (f === 'unc') return it.total === null; if (f === 'done') return it.counted; if (f === 'zero') return it.zero;
       if (f === 'manual') return it.manual; if (f === 'pend') return it.pending > 0; if (f === 'new') return it.isNew; if (f === 'multi') return it.writers.length > 1;
