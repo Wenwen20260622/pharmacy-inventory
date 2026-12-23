@@ -233,7 +233,7 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v1.6｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v1.7｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
@@ -466,7 +466,7 @@ const Staff = {
     const cnt = {}; this.items.forEach(it => { const c = catOf(it.code); cnt[c] = (cnt[c] || 0) + 1; });
     const cats = CATS.filter(c => cnt[c[0]]);
     $('catChips').innerHTML = cats.length > 1 ? '<button class="chip' + (!this.cat ? ' on' : '') + '" onclick="Staff.setCat(\'\')">全部分類</button>' +
-      cats.map(c => '<button class="chip' + (this.cat === c[0] ? ' on' : '') + '" onclick="Staff.setCat(\'' + c[0] + '\')">' + c[1] + ' ' + cnt[c[0]] + '</button>').join('') : '';
+      cats.map(c => '<button class="chip' + (this.cat === c[0] ? ' on' : '') + '" onclick="Staff.setCat(\'' + c[0] + '\')">' + c[1] + '</button>').join('') : '';
 
     const q = $('q').value.trim().toLowerCase();
     let list = this.items.filter(it => {
