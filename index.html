@@ -233,7 +233,7 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v1.9｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v2.0｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
@@ -955,8 +955,8 @@ const Admin = {
     this.dirty = {}; this.page = 0;
     $('aBody').innerHTML = '<div class="toolbar"><input type="search" id="itQ" placeholder="搜尋代碼、品名、盒號" oninput="Admin.page=0;Admin.renderItems()">' +
       catSelect('itC', 'Admin.page=0;Admin.renderItems()') +
-      '<select id="itF" onchange="Admin.page=0;Admin.renderItems()"><option value="">全部品項</option><option value="new">新品項（待確認）</option><option value="manual">手動新增</option><option value="ua">單位提醒</option><option value="zero">預設為零</option><option value="box">有 TOSHO 盒號</option><option value="set">有指定位置</option></select>' +
-      '<span style="flex:1"></span><button class="btn pri" id="itSave" onclick="Admin.saveItems()" disabled>儲存變更</button></div>' +
+      '<select id="itF" onchange="Admin.page=0;Admin.renderItems()"><option value="">全部品項</option><option value="new">新品項（待確認）</option><option value="manual">手動新增</option><option value="ua">單位提醒</option><option value="zero">預設為零</option><option value="box">有 TOSHO 盒號</option><option value="set">有指定位置</option><option value="noset">尚未指定位置</option></select>' +
+      '<span style="flex:1"></span><button class="btn" onclick="Admin.confirmAllNew()">篩選結果的新品項全部確認</button><button class="btn pri" id="itSave" onclick="Admin.saveItems()" disabled>儲存變更</button></div>' +
       '<div class="legend"><span>位置都不勾 = 出現在所有一般位置（TOSHO 只列有盒號的品項）</span><span>點單位格子 = 開關單位提醒</span><span>點位置欄標題 = 目前篩選結果全部勾選或取消（可先用搜尋篩選）</span><span><span class="tag new">新</span> 上次沒有的品項</span><span><span class="tag manual">手動</span> 同仁新增</span></div>' +
       '<div class="tbl-wrap" id="itTbl"></div><div class="pager" id="itPager"></div>';
     this.renderItems();
@@ -970,7 +970,7 @@ const Admin = {
       if (cat && catOf(d.code) !== cat) return false;
       if (q && !(d.code + ' ' + d.name + ' ' + d.generic + ' ' + d.boxes).toLowerCase().includes(q)) return false;
       if (f === 'new') return d.isNew; if (f === 'manual') return d.manual; if (f === 'ua') return d.unitAlert; if (f === 'zero') return d.zero;
-      if (f === 'box') return !!d.boxes; if (f === 'set') return d.locs.length > 0;
+      if (f === 'box') return !!d.boxes; if (f === 'set') return d.locs.length > 0; if (f === 'noset') return d.locs.length === 0;
       return true;
     });
   },
@@ -995,6 +995,13 @@ const Admin = {
     $('itPager').innerHTML = '共 ' + list.length + ' 項　<button class="btn sm" ' + (this.page ? '' : 'disabled') + ' onclick="Admin.page--;Admin.renderItems()">上一頁</button> 第 ' + (this.page + 1) + ' / ' + pages + ' 頁 <button class="btn sm" ' + (this.page < pages - 1 ? '' : 'disabled') + ' onclick="Admin.page++;Admin.renderItems()">下一頁</button>';
     const n = Object.keys(this.dirty).length;
     $('itSave').disabled = !n; $('itSave').textContent = n ? '儲存變更（' + n + ' 項）' : '儲存變更';
+  },
+  async confirmAllNew() {
+    const codes = this.itemFiltered().filter(it => Object.assign({}, it, this.dirty[it.code] || {}).isNew).map(it => it.code);
+    if (!codes.length) return toast('目前篩選結果沒有待確認的新品項');
+    if (!(await confirmBox('全部確認', '將目前篩選結果中的 ' + codes.length + ' 個新品項標為已確認？（按「儲存變更」後才會生效）', '確定'))) return;
+    codes.forEach(c => { const d = this.dirty[c] = this.dirty[c] || {}; d.isNew = false; });
+    this.renderItems();
   },
   setItem(code, k, v) {
     const it = this.items.find(i => i.code === code);
@@ -1033,6 +1040,8 @@ const Admin = {
     this.renderItems();
   },
   async saveItems() {
+    // 有修改設定的新品項，儲存時一併視為已確認
+    Object.keys(this.dirty).forEach(code => { const it = this.items.find(i => i.code === code); if (it.isNew && this.dirty[code].isNew === undefined) this.dirty[code].isNew = false; });
     const changes = Object.keys(this.dirty).map(code => Object.assign({ code }, this.dirty[code]));
     const r = await this.call('updateItems', { batchId: this.batchId, changes });
     changes.forEach(c => { const it = this.items.find(i => i.code === c.code); Object.assign(it, c); });
@@ -1210,7 +1219,8 @@ const Admin = {
   async tab_batches() {
     await this.loadBatches();
     let h = '<div class="card"><h2 class="sec">建立新的盤點</h2><p class="small muted">上傳當次的盤點本 Excel（例如 1150730盤點本_4.xlsx）。系統讀取「原品項勿動」（或「原始品項勿動」）分頁，並自動帶入上一次的位置、單位提醒、預設為零與盒號設定。</p>' +
-      '<div class="grid2"><label class="field"><span>盤點名稱</span><input id="nbName" placeholder="例如 2026年12月總盤"></label><label class="field"><span>類型</span><select id="nbType"><option>總盤</option><option>季盤</option></select></label></div>' +
+      '<div class="grid2"><label class="field"><span>盤點名稱</span><input id="nbName" placeholder="例如 2026年12月總盤"></label><label class="field"><span>類型</span><select id="nbType"><option>總盤</option><option>季盤</option></select></label>' +
+      '<label class="field"><span>承接哪一次的設定（位置、單位提醒、預設為零、盒號）</span><select id="nbPrev">' + (this.batches.length ? '<option value="">最近一次：' + esc(this.batches[0].name) + '</option>' + this.batches.slice(1).map(b => '<option value="' + b.id + '">' + esc(b.name) + '</option>').join('') : '') + '<option value="none">不承接，全部重新設定</option></select></label></div>' +
       '<button class="btn pri" onclick="Admin.newBatch()">選擇盤點本 Excel</button></div>';
     h += '<div class="card" style="margin-top:16px"><h2 class="sec">所有盤點</h2><table class="t"><thead><tr><th>名稱</th><th>類型</th><th>狀態</th><th class="num">品項</th><th class="num">盤點紀錄</th><th>盤點本檔名</th><th>建立</th><th></th></tr></thead><tbody>' +
       (this.batches.map(b => '<tr><td><b>' + esc(b.name) + '</b></td><td>' + esc(b.type) + '</td><td><span class="tag ' + (b.status === '盤點中' ? 'ok' : '') + '">' + esc(b.status) + '</span></td><td class="num">' + b.itemCount + '</td><td class="num">' + b.records + '</td><td class="small">' + esc(b.sourceFile) + '</td><td class="small">' + esc(b.createdAt) + '<br>' + esc(b.createdBy) + '</td><td>' +
@@ -1234,11 +1244,11 @@ const Admin = {
     });
     if (!ok) return;
     let r;
-    try { r = await api('createBatch', { name, type, sourceFile: f.name, items: p.items, skippedNoCode: p.skipped.length, skippedRows: p.skipped }, this.token); } catch (e) { return toast(e.message, true); }
+    try { r = await api('createBatch', { name, type, prevBatchId: $('nbPrev').value, sourceFile: f.name, items: p.items, skippedNoCode: p.skipped.length, skippedRows: p.skipped }, this.token); } catch (e) { return toast(e.message, true); }
     if (!r.ok) return alertBox('無法匯入', r.error);
     this.batchId = r.batchId; this.cache = {};
     const rp = r.report;
-    await alertBox('匯入完成', '共 ' + rp.count + ' 項。' + (rp.prevBatch ? '\n已承接「' + rp.prevBatch + '」的設定：' + rp.inherited + ' 項。\n新品項 ' + rp.newCodes.length + ' 項（已用顏色標示，請到「品項設定」確認）。\n上次有、本次沒有：' + rp.dropped.length + ' 項。' : '\n這是第一次匯入，請到「品項設定」設定各品項出現的位置。') + '\n\n確認設定後，回到這裡按「開始盤點」。');
+    await alertBox('匯入完成', '共 ' + rp.count + ' 項。' + (rp.prevBatch ? '\n已承接「' + rp.prevBatch + '」的設定：' + rp.inherited + ' 項。\n新品項 ' + rp.newCodes.length + ' 項（已用顏色標示）。\n上次有、本次沒有：' + rp.dropped.length + ' 項。' : '\n沒有承接設定，全部 ' + rp.count + ' 項都標示為新品項（待確認）。') + '\n\n請到「品項設定」，篩選「新品項（待確認）」逐一設定；設定過的品項儲存後會自動變成已確認。確認設定後，回到這裡按「開始盤點」。');
     this.go('batches');
   },
   async setStatus(id, status) {
