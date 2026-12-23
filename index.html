@@ -200,6 +200,7 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
   <div class="cnt-search">
     <input id="q" type="search" placeholder="搜尋藥名、代碼或盒號" oninput="Staff.render()" autocomplete="off">
     <div class="chips" id="chips"></div>
+    <div class="chips" id="catChips"></div>
   </div>
   <div class="cnt-list" id="list"></div>
   <div class="pad" id="pad"></div>
@@ -232,7 +233,7 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v1.4｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v1.5｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
@@ -413,7 +414,7 @@ const Staff = {
   async open(locId) {
     const l = this.locs.find(x => x.id === locId);
     this.loc = l; this.sel = null; this.selBox = null; this.items = [];
-    $('q').value = ''; this.filter = 'all';
+    $('q').value = ''; this.filter = 'all'; this.cat = '';
     this.sort = (l && l.type === 'tosho') ? 'box' : 'seq';
     show('count');
     $('cntTitle').textContent = l ? l.name : '';
@@ -461,9 +462,15 @@ const Staff = {
     if (hasBox) html += '<button class="chip" onclick="Staff.toggleSort()">排序：' + (this.sort === 'box' ? '盒號' : '盤點本順序') + '</button>';
     html += '<button class="chip" onclick="Staff.addItem()">＋ 清單外品項</button>';
     $('chips').innerHTML = html;
+    // 藥品分類（依代碼第一個字母）：只列出這個位置有的分類
+    const cnt = {}; this.items.forEach(it => { const c = catOf(it.code); cnt[c] = (cnt[c] || 0) + 1; });
+    const cats = CATS.filter(c => cnt[c[0]]);
+    $('catChips').innerHTML = cats.length > 1 ? '<button class="chip' + (!this.cat ? ' on' : '') + '" onclick="Staff.setCat(\'\')">全部分類</button>' +
+      cats.map(c => '<button class="chip' + (this.cat === c[0] ? ' on' : '') + '" onclick="Staff.setCat(\'' + c[0] + '\')">' + c[1] + ' ' + cnt[c[0]] + '</button>').join('') : '';
 
     const q = $('q').value.trim().toLowerCase();
     let list = this.items.filter(it => {
+      if (this.cat && catOf(it.code) !== this.cat) return false;
       if (q) {
         const hay = (it.code + ' ' + it.name + ' ' + it.generic + ' ' + (it.boxes || '').split(',').map(b => '#' + b + ' ' + b).join(' ')).toLowerCase();
         if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
@@ -516,6 +523,7 @@ const Staff = {
   },
 
   setFilter(f) { this.filter = f; this.render(); },
+  setCat(c) { this.cat = c; this.render(); $('list').scrollTop = 0; },
   toggleSort() { this.sort = this.sort === 'box' ? 'seq' : 'box'; this.render(); },
 
   select(code, recId) {
