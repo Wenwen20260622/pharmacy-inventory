@@ -177,6 +177,49 @@ body.deduct .worktabs button.on { color: #9a3412; }
 @media (min-width: 768px) { #qrBox.ready { display: block; } }
 .loginbox h1 { font-size: 1.4rem; margin: 0 0 4px; }
 @media (max-width: 640px) { .tabs { top: 104px; } .awrap { padding: 10px; } }
+
+/* ===== 使用手冊（2026-12-23）===== */
+.guide-ov { position: fixed; inset: 0; z-index: 900; background: var(--c-bg); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.guide-ov > header { position: sticky; top: 0; z-index: 2; }
+.guide { max-width: 760px; margin: 0 auto; padding: 8px 18px 64px; color: var(--c-ink); }
+.guide .g-loading { text-align: center; color: var(--c-ink-2); padding: 60px 0; }
+.g-hero { padding: 28px 0 18px; border-bottom: 1px solid var(--c-rule); }
+.g-kicker { margin: 0; font-size: .8rem; letter-spacing: .12em; color: var(--c-pri); font-weight: 700; }
+.g-hero h1 { margin: 6px 0 10px; font-size: 1.7rem; line-height: 1.3; }
+.g-lead { margin: 0; color: var(--c-ink-2); font-size: 1.02rem; }
+.g-toc { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 0 4px; }
+.g-toc button { border: 1px solid var(--c-rule); background: #fff; border-radius: 999px; padding: 6px 14px; font-size: .875rem; color: var(--c-pri); }
+.g-sec { padding: 26px 0 8px; border-bottom: 1px solid var(--c-rule); scroll-margin-top: 70px; }
+.g-sec:last-child { border-bottom: 0; }
+.g-sec h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 1.3rem; }
+.g-no { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--c-pri); color: #fff; font-size: .95rem; flex: none; }
+.g-ded .g-no { background: #9a3412; }
+.g-sec h3 { margin: 18px 0 6px; font-size: 1.05rem; }
+.g-sec p { margin: 0 0 12px; }
+.g-step { display: grid; grid-template-columns: 34px 1fr; gap: 12px; margin: 16px 0 6px; }
+.g-step > b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--c-pri-2); color: var(--c-pri); font-size: .95rem; }
+.g-ded .g-step > b { background: #fdeee4; color: #9a3412; }
+.g-step h3 { margin: 4px 0 6px; }
+.g-fig { margin: 14px 0 20px; }
+.g-fig img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--c-rule); background: #fff; }
+.g-fig figcaption { margin-top: 6px; font-size: .85rem; color: var(--c-ink-2); text-align: center; }
+.g-qr { max-width: 220px; }
+.g-qr img { border: 0; }
+.g-url { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; background: #fff; border: 1px solid var(--c-rule); border-radius: 8px; padding: 8px 10px; word-break: break-all; }
+.g-note, .g-warn { border-radius: 10px; padding: 10px 14px; font-size: .95rem; }
+.g-note { background: var(--c-pri-2); }
+.g-warn { background: var(--c-warn-bg); color: #7a1010; }
+.g-list { margin: 6px 0 14px; padding-left: 1.2em; }
+.g-list li { margin: 0 0 6px; }
+.g-flow { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0 0 16px; counter-reset: f; }
+.g-flow li { counter-increment: f; background: #fff; border: 1px solid var(--c-rule); border-radius: 999px; padding: 4px 12px; font-size: .875rem; }
+.g-flow li::before { content: counter(f) "　"; color: var(--c-pri); font-weight: 700; }
+.g-table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; background: #fff; border-radius: 10px; overflow: hidden; }
+.g-table th, .g-table td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--c-rule); vertical-align: top; }
+.g-table th { background: var(--c-pri-2); color: var(--c-pri); font-weight: 700; }
+.g-table tr:last-child td { border-bottom: 0; }
+.g-updated { margin-top: 24px; text-align: center; font-size: .8rem; color: var(--c-ink-2); }
+@media (min-width: 768px) { .g-hero h1 { font-size: 2rem; } .g-fig img { max-height: 720px; object-fit: contain; } }
 </style>
 </head>
 <body>
@@ -191,7 +234,7 @@ body.deduct .worktabs button.on { color: #9a3412; }
       <label class="field"><span>姓名</span><input id="lgName" autocomplete="name"></label>
       <button class="btn pri" style="width:100%" onclick="Staff.login()">開始盤點</button>
     </div>
-    <p class="small muted" style="text-align:center"><a href="#admin" class="muted">管理者登入</a></p>
+    <p class="small muted" style="text-align:center"><button class="linkbtn" onclick="Guide.open('staff')">使用說明</button>　｜　<a href="#admin" class="muted">管理者登入</a></p>
   </div>
   <div id="qrBox" class="card"><div id="qrImg"></div><b>掃描開始盤點</b></div>
   </div>
@@ -199,7 +242,7 @@ body.deduct .worktabs button.on { color: #9a3412; }
 
 <!-- ===== 同仁：選擇工作（盤點／扣帳）===== -->
 <section id="sWork" class="hidden">
-  <header class="top"><h1>請選擇要做的事</h1><button class="btn" onclick="Staff.logout()">登出</button></header>
+  <header class="top"><h1>請選擇要做的事</h1><button class="btn" onclick="Guide.open('staff')">說明</button><button class="btn" onclick="Staff.logout()">登出</button></header>
   <div class="wrap">
     <p id="workMe" class="muted small" style="margin:0 0 10px"></p>
     <div class="workpick">
@@ -226,7 +269,7 @@ body.deduct .worktabs button.on { color: #9a3412; }
     <p id="homeMineBtn" class="hidden" style="margin:0 0 10px"><button class="btn" style="width:100%" onclick="Staff.openMine()">我的扣帳紀錄（可修改、刪除）</button></p>
     <div id="homeNone" class="card hidden">目前沒有進行中的盤點。請等管理者開始盤點後再重新整理。</div>
     <div id="homeLocs" class="locs"></div>
-    <p style="text-align:center"><button class="btn sm" onclick="Staff.home()">重新整理</button></p>
+    <p style="text-align:center"><button class="btn sm" onclick="Staff.home()">重新整理</button>　<button class="btn sm" onclick="Guide.open('staff')">使用說明</button></p>
   </div>
 </section>
 
@@ -257,11 +300,14 @@ body.deduct .worktabs button.on { color: #9a3412; }
     <p class="small muted" style="text-align:center"><a href="#" class="muted">回到盤點畫面</a></p>
   </div>
 </section>
+<div id="guide" class="guide-ov hidden"><header class="top"><button class="btn" onclick="Guide.close()">返回</button><h1 id="gTitle">使用說明</h1></header><div id="gBody" class="guide"></div></div>
+
 <section id="admin" class="hidden">
   <header class="top">
     <h1>盤點管理後台</h1>
     <select id="batchSel" onchange="Admin.selectBatch(this.value)"></select>
     <span id="adMe" class="small"></span>
+    <button class="btn" onclick="Guide.open('admin')">管理者手冊</button>
     <button class="btn" onclick="location.hash='';">盤點畫面</button>
     <button class="btn" onclick="Admin.logout()">登出</button>
   </header>
@@ -271,7 +317,7 @@ body.deduct .worktabs button.on { color: #9a3412; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v2.3｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v2.4｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
@@ -1045,7 +1091,7 @@ const Admin = {
       if (r.me.defaultPassword) alertBox('請修改密碼', '你目前使用預設密碼 admin1234，請到「設定」分頁修改密碼。');
     } catch (e) { toast(e.message, true); }
   },
-  logout() { store.del('admin'); this.token = null; show('aLogin'); },
+  logout() { store.del('admin'); this.token = null; delete Guide.cache.admin; show('aLogin'); },
 
   async call(action, data = {}) {
     let r;
@@ -1542,6 +1588,30 @@ const Admin = {
 };
 
 // ===== 路由 =====
+// ===== 使用手冊：內容由後台 Guide.gs 送出，管理者版需要管理者登入 =====
+const Guide = {
+  cache: {},
+  async open(kind) {
+    $('guide').classList.remove('hidden'); $('guide').scrollTop = 0;
+    $('gTitle').textContent = kind === 'admin' ? '管理者操作手冊' : '使用說明';
+    const body = $('gBody');
+    if (!this.cache[kind]) {
+      body.innerHTML = '<p class="g-loading">載入中…</p>';
+      try {
+        const r = await api('guide', { kind }, kind === 'admin' ? Admin.token : undefined);
+        if (!r.ok) throw new Error(r.error || '無法載入使用手冊');
+        this.cache[kind] = r.html + '<p class="g-updated">最後更新 ' + esc(r.updated || '') + '</p>';
+      } catch (e) { body.innerHTML = '<p class="g-loading">' + esc(e.message) + '<br><button class="btn sm" onclick="Guide.open(\'' + kind + '\')">再試一次</button></p>'; return; }
+    }
+    body.innerHTML = this.cache[kind];
+  },
+  close() { $('guide').classList.add('hidden'); }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('#gBody [data-jump]'); if (!b) return;
+  const t = document.getElementById(b.dataset.jump); if (t) t.scrollIntoView({ block: 'start' });
+});
+
 function route() {
   if (location.hash === '#admin') Admin.start();
   else Staff.start();
