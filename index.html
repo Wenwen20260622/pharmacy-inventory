@@ -225,7 +225,7 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v1.0｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v1.1｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
@@ -769,7 +769,7 @@ async function parseInventoryXlsx(file) {
   await loadExcelJS();
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(await readFile(file));
-  let ws = wb.worksheets.find(w => norm(w.name) === '原始品項勿動');
+  let ws = wb.worksheets.find(w => norm(w.name) === '原始品項勿動') || wb.worksheets.find(w => /品項勿動/.test(norm(w.name)));   // 1151231 起分頁改名為「原品項勿動」
   let headRow = 0;
   const findHead = w => { for (let r = 1; r <= Math.min(5, w.rowCount); r++) { let hit = false; w.getRow(r).eachCell(c => { if (HEAD.code.includes(norm(cellText(c)))) hit = true; }); if (hit) return r; } return 0; };
   if (ws) headRow = findHead(ws);
@@ -1150,7 +1150,7 @@ const Admin = {
   // ----- 盤點批次（R05 至 R14）-----
   async tab_batches() {
     await this.loadBatches();
-    let h = '<div class="card"><h2 class="sec">建立新的盤點</h2><p class="small muted">上傳當次的盤點本 Excel（例如 1150730盤點本_4.xlsx）。系統讀取「原始品項勿動」分頁，並自動帶入上一次的位置、單位提醒、預設為零與盒號設定。</p>' +
+    let h = '<div class="card"><h2 class="sec">建立新的盤點</h2><p class="small muted">上傳當次的盤點本 Excel（例如 1150730盤點本_4.xlsx）。系統讀取「原品項勿動」（或「原始品項勿動」）分頁，並自動帶入上一次的位置、單位提醒、預設為零與盒號設定。</p>' +
       '<div class="grid2"><label class="field"><span>盤點名稱</span><input id="nbName" placeholder="例如 2026年12月總盤"></label><label class="field"><span>類型</span><select id="nbType"><option>總盤</option><option>季盤</option></select></label></div>' +
       '<button class="btn pri" onclick="Admin.newBatch()">選擇盤點本 Excel</button></div>';
     h += '<div class="card" style="margin-top:16px"><h2 class="sec">所有盤點</h2><table class="t"><thead><tr><th>名稱</th><th>類型</th><th>狀態</th><th class="num">品項</th><th class="num">盤點紀錄</th><th>盤點本檔名</th><th>建立</th><th></th></tr></thead><tbody>' +
