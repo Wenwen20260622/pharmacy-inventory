@@ -176,7 +176,18 @@ body.deduct .worktabs button.on { color: #9a3412; }
 #qrBox svg { width: 190px; height: 190px; display: block; margin: 0 auto 8px; }
 @media (min-width: 768px) { #qrBox.ready { display: block; } }
 .loginbox h1 { font-size: 1.4rem; margin: 0 0 4px; }
-@media (max-width: 640px) { .tabs { top: 104px; } .awrap { padding: 10px; } }
+@media (max-width: 640px) {
+  /* 手機版管理後台（2026-12-23）：標題列不固定，只固定分頁列；內容寬於螢幕時在卡片內左右捲動 */
+  #admin .top { position: static; padding: 10px 12px; gap: 8px; }
+  #admin .top h1 { flex: 1 1 auto; font-size: 1rem; }
+  #admin .top select { order: 10; flex: 1 1 100%; max-width: none; }
+  #admin .top #adMe { display: none; }
+  .tabs { top: 0; }
+  .awrap { padding: 10px; }
+  #admin .card { overflow-x: auto; }
+  #admin .card > .t, #admin .card > table { min-width: 100%; }
+  #admin .t th, #admin .t td { white-space: nowrap; }
+}
 
 /* ===== 切帳時間點（2026-12-23）===== */
 .cutin { width: 76px; padding: 6px 8px; border: 1px solid var(--c-rule); border-radius: 8px; min-height: 36px; font-variant-numeric: tabular-nums; }
@@ -321,7 +332,7 @@ body.deduct .worktabs button.on { color: #9a3412; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v2.5｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v2.6｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
