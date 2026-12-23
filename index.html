@@ -233,7 +233,7 @@ h2.sec { font-size: 1.1rem; margin: 0 0 10px; }
 
 <footer class="site-footer" id="footer">
   <p>藥局盤點系統｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠｜v1.8｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠｜v1.9｜<time datetime="2026-12">2026.12</time> 更新</p>
 </footer>
 
 <script>
@@ -624,28 +624,31 @@ const Staff = {
       this.applyLocalSave(it, payload);
       this.afterSave(it, payload.qty, false);
     }
+    // 送出前先存進手機佇列：就算同仁馬上關掉網頁，下次打開也會自動補傳（opId 防止重複計算）
+    Sync.flying.add(payload.opId);
+    if (!retry) Sync.push({ type: 'save', opId: payload.opId, payload: Object.assign({}, payload, { force: true }), label: it.code + ' ' + it.name + '：' + payload.qty, locId: payload.locId, code: it.code, me: this.me });
     this.inflight++; this.paintInflight();
     let r;
     try {
       r = await api('save', payload, this.token);
     } catch (e) {
-      this.inflight--; this.paintInflight();
-      if (!(e instanceof NetError)) { toast(it.code + ' 沒有送出：' + e.message, true); return this.load(false); }
-      // R27 離線暫存
-      Sync.push({ type: 'save', payload: Object.assign({}, payload, { force: true }), label: it.code + ' ' + it.name + '：' + payload.qty, locId: payload.locId, code: it.code, me: this.me });
-      Sync.applyLocal(this); this.render();
+      this.inflight--; Sync.flying.delete(payload.opId); this.paintInflight();
+      if (!(e instanceof NetError)) { Sync.remove(payload.opId); toast(it.code + ' 沒有送出：' + e.message, true); return this.load(false); }
+      // R27 離線暫存：資料已在佇列中，恢復連線後自動上傳
+      Sync.paint(); Sync.applyLocal(this); this.render();
       toast('網路不穩，' + it.code + ' 已暫存在手機，恢復連線後自動上傳', true);
       return;
     }
-    this.inflight--; this.paintInflight();
+    this.inflight--; Sync.flying.delete(payload.opId); this.paintInflight();
     if (r.needConfirm) {
       // 送出期間有其他人新填，重新確認
       it.recs = (r.mine ? [r.mine] : []).concat(r.others);
       this.render();
-      if (!(await this.confirmOthers(it, r.others, !!r.mine, payload.qty))) { toast(it.code + ' 這筆沒有送出'); return this.load(false); }
+      if (!(await this.confirmOthers(it, r.others, !!r.mine, payload.qty))) { Sync.remove(payload.opId); toast(it.code + ' 這筆沒有送出'); return this.load(false); }
       payload.ack = r.others.map(o => o.id);
       return this.send(payload, it, true);
     }
+    Sync.remove(payload.opId);
     if (!r.ok) { this.handleErr(r); return this.load(false); }
     const m = payload.recId ? it.recs.find(x => x.id === payload.recId) : this.mine(it);
     if (m) delete m.local;
@@ -720,9 +723,10 @@ function renderLoginQR() {
 
 // ===== 離線佇列（R27 至 R29）=====
 const Sync = {
-  busy: false, started: false,
+  busy: false, started: false, flying: new Set(),
   queue() { return store.get('queue', []); },
   push(job) { const q = this.queue(); job.time = Date.now(); q.push(job); store.set('queue', q); this.paint(); },
+  remove(opId) { store.set('queue', this.queue().filter(j => (j.opId || j.payload.opId) !== opId)); this.paint(); },
   start() {
     if (this.started) return; this.started = true;
     window.addEventListener('online', () => this.run());
@@ -730,7 +734,7 @@ const Sync = {
     this.run();
   },
   paint() {
-    const n = this.queue().filter(j => !Staff.me || !j.me || j.me.empId === Staff.me.empId).length;
+    const n = this.queue().filter(j => !this.flying.has(j.opId || j.payload.opId) && (!Staff.me || !j.me || j.me.empId === Staff.me.empId)).length;
     const text = n ? (navigator.onLine ? '有 ' + n + ' 筆資料等待上傳，連線後會自動送出' : '目前離線，有 ' + n + ' 筆資料暫存在手機') : (!navigator.onLine ? '目前離線，填寫的資料會先暫存在手機' : '');
     ['homeSync', 'cntSync'].forEach(id => { const el = $(id); el.textContent = text; el.classList.toggle('hidden', !text); el.classList.toggle('off', !navigator.onLine); });
   },
@@ -760,18 +764,16 @@ const Sync = {
     let sent = 0;
     try {
       while (true) {
-        const cur = this.queue(); if (!cur.length) break;
+        // 只上傳目前登入者自己的暫存資料；別人的留著，等本人登入時再上傳
+        const cur = this.queue().filter(j => !this.flying.has(j.opId || j.payload.opId) && j.me && Staff.me && j.me.empId === Staff.me.empId);
+        if (!cur.length) break;
         const job = cur[0];
-        if (!job.me || job.me.empId !== (Staff.me && Staff.me.empId)) { // 別人的暫存資料，等本人登入
-          const rest = cur.slice(1).concat([job]);
-          if (rest.every(j => !j.me || j.me.empId !== Staff.me.empId)) break;
-          store.set('queue', rest); continue;
-        }
         let r;
         try { r = await api(job.type, job.payload, Staff.token); }
         catch (e) { if (e instanceof NetError) break; r = { ok: false, error: e.message }; }
-        const rest = this.queue().slice(1);
-        store.set('queue', rest);
+        if (!r.ok && /登入/.test(r.error || '')) break;   // 登入過期：資料留在手機，重新登入後再上傳
+        const jid = job.opId || job.payload.opId;
+        store.set('queue', this.queue().filter(j => (j.opId || j.payload.opId) !== jid));
         if (!r.ok) failed.push(job.label + '（' + r.error + '）');
         else { sent++; if (r.offlineMerged) merged.push(job.label); }
       }
@@ -783,6 +785,8 @@ const Sync = {
   }
 };
 window.addEventListener('offline', () => Sync.paint());
+// 還有資料在傳送時關閉網頁，先提醒（手機瀏覽器不一定會顯示，但資料已存在手機，下次打開會自動補傳）
+window.addEventListener('beforeunload', e => { if (Staff.inflight || Sync.queue().length) { e.preventDefault(); e.returnValue = ''; } });
 
 // ===================================================================
 // 管理後台
